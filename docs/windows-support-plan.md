@@ -81,8 +81,12 @@ non-zero native command. `check.cmd` invokes Windows PowerShell with
 Notes: `.github/workflows/check.yml` runs Ubuntu and Windows, installs frozen
 Python and pnpm dependencies, runs `./check` or `./check.ps1`, and adds a Windows
 smoke for `tzdata`, the default cache path, redirected UTF-8 output, and the
-`sections` command. The workflow has not been executed in this environment
-because it requires a push or pull request.
+`sections` command. The first CI run exposed a host-timezone assumption in
+`web/src/lib/draft.test.ts`; those calls now pass `Asia/Shanghai` explicitly.
+It also emitted Node.js 20 action deprecation warnings, so the workflow uses the
+Node 24 action majors (`checkout@v5`, `setup-uv@v7`, `setup-node@v5`,
+`pnpm/action-setup@v5`). The updated workflow still needs a push or pull request
+to run.
 
 ### Phase 4: Windows smoke and finish
 
