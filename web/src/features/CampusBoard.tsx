@@ -52,21 +52,30 @@ export function CampusBoardView({
     : null;
   const tableRef = useRef<HTMLDivElement>(null);
   const scrollToCurrent = () => {
-    const header = tableRef.current?.querySelector<HTMLElement>(
+    const container = tableRef.current;
+    const header = container?.querySelector<HTMLElement>(
       '[data-current-section="true"]',
     );
+    if (!container || !header) return;
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    header?.scrollIntoView?.({
-      behavior: reduced ? "auto" : "smooth",
-      block: "nearest",
-      inline: "center",
-    });
+    const containerRect = container.getBoundingClientRect();
+    const headerRect = header.getBoundingClientRect();
+    const offset =
+      headerRect.left -
+      containerRect.left -
+      (container.clientWidth - headerRect.width) / 2;
+    container.scrollTo?.(
+      {
+        left: Math.max(0, container.scrollLeft + offset),
+        behavior: reduced ? "auto" : "smooth",
+      },
+    );
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" aria-busy={loading}>
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[13rem] flex-1">
           <span className="field-label">教学楼</span>
@@ -151,7 +160,7 @@ export function CampusBoardView({
             {activeSection && (
               <button
                 type="button"
-                className="btn btn-ghost ms-auto inline-flex items-center gap-1.5"
+                className="ms-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-accent/25 bg-accent/5 px-2.5 text-xs font-medium text-accent transition-colors hover:bg-accent/10 md:min-h-8"
                 aria-label={`定位到当前节次：第 ${activeSection.index} 节 ${activeSection.start}–${activeSection.end}`}
                 onClick={scrollToCurrent}
               >

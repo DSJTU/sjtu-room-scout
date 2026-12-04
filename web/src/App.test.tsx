@@ -393,12 +393,10 @@ it("scrolls to the current section when requested", async () => {
   await screen.findByText("上院100");
   fireEvent.click(screen.getByRole("button", { name: "完整课表" }));
   await screen.findByRole("table", { name: /每间教室当天 14 个节次/ });
-  const scroll = vi
-    .spyOn(Element.prototype, "scrollIntoView")
-    .mockImplementation(() => {});
+  const scroll = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
   fireEvent.click(screen.getByRole("button", { name: /定位到当前节次/ }));
   expect(scroll).toHaveBeenCalledWith(
-    expect.objectContaining({ block: "nearest", inline: "center" }),
+    expect.objectContaining({ behavior: "smooth" }),
   );
   scroll.mockRestore();
 });
