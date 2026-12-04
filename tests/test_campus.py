@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 from datetime import UTC, datetime
 
 import httpx
 import pytest
 
 from room_scout.campus import Building, CampusClient, CampusUnavailable
+from room_scout.search import fetch_days
 from room_scout.store import MemoryState
 from upstream import respond, upstream_client
 
@@ -189,3 +192,59 @@ async def test_a_broken_source_is_unavailable_not_empty():
         await client.building_day(
             SHANGHAI, today="2026-12-04", weekday=5, week=12, fetched_at=stamp()
         )
+
+
+async def test_a_failed_directory_is_negatively_cached_and_logged(caplog):
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        if request.url.path == "/build/findAreaBuild":
+            calls += 1
+            return httpx.Response(200, json={"code": 500, "msg": "失败", "data": None})
+        return respond(request)
+
+    client = upstream_client(handler)
+    with caplog.at_level(logging.WARNING, logger="room_scout.campus"):
+        with pytest.raises(CampusUnavailable):
+            await client.directory()
+        with pytest.raises(CampusUnavailable):
+            await client.directory()
+    assert calls == 1
+    assert "campus read failed key=directory" in caplog.text
+
+
+async def test_capacity_failures_are_negatively_cached():
+    calls = {"detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            calls["detail"] += 1
+            return httpx.Response(500, json={"code": 500})
+        return respond(request)
+
+    client = upstream_client(handler)
+    with pytest.raises(CampusUnavailable, match="座位数"):
+        await client.capacity(SHANGHAI, (450, 451))
+    with pytest.raises(CampusUnavailable, match="座位数"):
+        await client.capacity(SHANGHAI, (450, 451))
+    assert calls["detail"] == 2
+
+
+async def test_fetch_days_bounds_a_slow_building():
+    class SlowClient:
+        async def building_day(self, building, **kwargs):
+            await asyncio.sleep(1)
+            raise AssertionError("the timeout should cancel this read")
+
+    days, failures = await fetch_days(
+        SlowClient(),
+        [SHANGHAI],
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        timeout_seconds=0.01,
+    )
+    assert days == []
+    assert "读取超时" in failures[126]

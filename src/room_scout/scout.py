@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from room_scout.campus import CampusClient, CampusUnavailable
 from room_scout.contract import (
+    SOURCE_TIMEOUT,
     SOURCE_UNAVAILABLE,
     CampusAvailability,
     CampusBoard,
@@ -16,6 +18,7 @@ from room_scout.contract import (
     CampusDirectory,
     CampusWindow,
     ClockData,
+    ErrorCode,
 )
 from room_scout.payloads import (
     board_payload,
@@ -39,6 +42,35 @@ from room_scout.sections import (
     DAY_START_MINUTES,
     clock_text,
 )
+
+AVAILABILITY_BUDGET_SECONDS = 45.0
+BOARD_BUDGET_SECONDS = 45.0
+TIMEOUT_MESSAGE = "教室数据读取超时。"
+
+logger = logging.getLogger(__name__)
+
+
+def _availability_error(
+    moment: datetime,
+    query: AvailabilityQuery,
+    *,
+    week: int | None,
+    error: str,
+    code: ErrorCode,
+) -> CampusAvailability:
+    return {
+        "date": moment.date().isoformat(),
+        "week": week,
+        "fetchedAt": moment.isoformat(timespec="seconds"),
+        "window": {"start": clock_text(query.start), "end": clock_text(query.end)},
+        "rooms": [],
+        "total": 0,
+        "truncated": False,
+        "buildings": [],
+        "warnings": [],
+        "error": error,
+        "code": code,
+    }
 
 
 class Scout:
@@ -85,25 +117,33 @@ class Scout:
 
     async def availability(self, query: AvailabilityQuery) -> CampusAvailability:
         moment = self.now()
+        try:
+            async with asyncio.timeout(AVAILABILITY_BUDGET_SECONDS):
+                return await self._availability(query, moment)
+        except TimeoutError:
+            logger.warning("availability timed out")
+            return _availability_error(
+                moment,
+                query,
+                week=None,
+                error=TIMEOUT_MESSAGE,
+                code=SOURCE_TIMEOUT,
+            )
+
+    async def _availability(self, query: AvailabilityQuery, moment: datetime) -> CampusAvailability:
         today = moment.date()
         fetched_at = moment.isoformat(timespec="seconds")
         window: CampusWindow = {"start": clock_text(query.start), "end": clock_text(query.end)}
         try:
             campuses, week = await asyncio.gather(self.client.directory(), self.client.week())
         except CampusUnavailable as exc:
-            return {
-                "date": today.isoformat(),
-                "week": None,
-                "fetchedAt": fetched_at,
-                "window": window,
-                "rooms": [],
-                "total": 0,
-                "truncated": False,
-                "buildings": [],
-                "warnings": [],
-                "error": str(exc),
-                "code": SOURCE_UNAVAILABLE,
-            }
+            return _availability_error(
+                moment,
+                query,
+                week=None,
+                error=str(exc),
+                code=SOURCE_UNAVAILABLE,
+            )
         available = [building for campus in campuses for building in campus.buildings]
         selected = select_buildings(
             available,
@@ -114,15 +154,26 @@ class Scout:
             raise RequestError("所选范围内没有教学楼。")
         if len(selected) > MAX_BUILDINGS:
             raise RequestError(f"一次最多查询 {MAX_BUILDINGS} 栋楼。")
-        days, failures = await fetch_days(
-            self.client,
-            selected,
-            today=today.isoformat(),
-            weekday=today.isoweekday(),
-            week=week,
-            fetched_at=fetched_at,
-            include_capacity=query.min_seats is not None,
-        )
+        try:
+            async with asyncio.timeout(AVAILABILITY_BUDGET_SECONDS):
+                days, failures = await fetch_days(
+                    self.client,
+                    selected,
+                    today=today.isoformat(),
+                    weekday=today.isoweekday(),
+                    week=week,
+                    fetched_at=fetched_at,
+                    include_capacity=query.min_seats is not None,
+                )
+        except TimeoutError:
+            logger.warning("availability timed out buildings=%d", len(selected))
+            return _availability_error(
+                moment,
+                query,
+                week=week,
+                error=TIMEOUT_MESSAGE,
+                code=SOURCE_TIMEOUT,
+            )
         warnings: list[str] = []
         if query.start < DAY_START_MINUTES:
             warnings.append("时间窗从 08:00 之前开始；校方节次数据从 08:00 开始，结果仅供参考。")
@@ -139,6 +190,10 @@ class Scout:
                 "部分教学楼暂时读不到："
                 + "、".join(names[code] for code in sorted(failures))
                 + "。"
+            )
+            logger.warning(
+                "availability building failures=%s",
+                {names[code]: message for code, message in sorted(failures.items())},
             )
         if query.min_seats is not None and days:
             missing_capacity = [day.name for day in days if day.capacity_fetched_at is None]
@@ -190,6 +245,25 @@ class Scout:
     async def board(self, building_id: int, *, refresh_capacity: bool = False) -> CampusBoard:
         moment = self.now()
         try:
+            async with asyncio.timeout(BOARD_BUDGET_SECONDS):
+                return await self._board(building_id, moment, refresh_capacity=refresh_capacity)
+        except TimeoutError:
+            logger.warning("board timed out building=%s", building_id)
+            return empty_board(
+                building_id,
+                week=None,
+                error=TIMEOUT_MESSAGE,
+                code=SOURCE_TIMEOUT,
+            )
+
+    async def _board(
+        self,
+        building_id: int,
+        moment: datetime,
+        *,
+        refresh_capacity: bool,
+    ) -> CampusBoard:
+        try:
             campuses, week = await asyncio.gather(self.client.directory(), self.client.week())
         except CampusUnavailable as exc:
             return empty_board(building_id, week=None, error=str(exc), code=SOURCE_UNAVAILABLE)
@@ -200,14 +274,24 @@ class Scout:
         if building is None:
             raise NotFoundError("找不到这栋教学楼。")
         try:
-            day = await self.client.building_day(
-                building,
-                today=moment.date().isoformat(),
-                weekday=moment.date().isoweekday(),
+            async with asyncio.timeout(BOARD_BUDGET_SECONDS):
+                day = await self.client.building_day(
+                    building,
+                    today=moment.date().isoformat(),
+                    weekday=moment.date().isoweekday(),
+                    week=week,
+                    fetched_at=moment.isoformat(timespec="seconds"),
+                    include_capacity=True,
+                    refresh_capacity=refresh_capacity,
+                )
+        except TimeoutError:
+            logger.warning("board timed out building=%s", building_id)
+            return empty_board(
+                building_id,
                 week=week,
-                fetched_at=moment.isoformat(timespec="seconds"),
-                include_capacity=True,
-                refresh_capacity=refresh_capacity,
+                error=TIMEOUT_MESSAGE,
+                code=SOURCE_TIMEOUT,
+                building=building,
             )
         except CampusUnavailable as exc:
             return empty_board(

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -50,6 +50,29 @@ def _json(payload: Any, *, status_code: int = 200) -> JSONResponse:
     return JSONResponse(payload, status_code=status_code, headers={"Cache-Control": "no-store"})
 
 
+async def _run_or_disconnect[T](
+    request: Request,
+    awaitable: Coroutine[Any, Any, T],
+    *,
+    poll_seconds: float = 0.25,
+) -> T | None:
+    """Run one read and cancel it when the client is already gone."""
+    task: asyncio.Task[T] = asyncio.create_task(awaitable)
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=poll_seconds)
+            if task in done:
+                return task.result()
+            if await request.is_disconnected():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                return None
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
 def _default_web_dist() -> Path | None:
     candidate = Path(__file__).resolve().parents[2] / "web" / "dist"
     return candidate if candidate.is_dir() else None
@@ -83,7 +106,10 @@ def create_app(
 
     async def availability(request: Request) -> Response:
         query = parse_query(dict(request.query_params), scout.now())
-        return _json(await scout.availability(query))
+        payload = await _run_or_disconnect(request, scout.availability(query))
+        if payload is None:
+            return Response(status_code=499)
+        return _json(payload)
 
     async def board(request: Request) -> Response:
         raw_building = (request.query_params.get("building") or "").strip()
@@ -95,7 +121,12 @@ def create_app(
             raise RequestError("building 需要整数。") from exc
         raw_refresh = (request.query_params.get("refreshCapacity") or "").strip().lower()
         refresh = raw_refresh in {"1", "true", "yes", "on"}
-        return _json(await scout.board(building_id, refresh_capacity=refresh))
+        payload = await _run_or_disconnect(
+            request, scout.board(building_id, refresh_capacity=refresh)
+        )
+        if payload is None:
+            return Response(status_code=499)
+        return _json(payload)
 
     async def request_error(_: Request, exc: Exception) -> Response:
         if not isinstance(exc, RequestError):

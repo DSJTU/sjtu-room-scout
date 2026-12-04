@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -9,7 +10,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from starlette.routing import Route
 
-from room_scout.api import create_app
+from room_scout.api import _run_or_disconnect, create_app
 from upstream import respond, upstream_client
 
 NOW = datetime(2026, 12, 4, 16, 0, tzinfo=ZoneInfo("Asia/Shanghai"))
@@ -114,6 +115,26 @@ async def test_board_serves_one_building_and_404_for_an_unknown_one():
         assert unknown.status_code == 404
         assert "找不到" in unknown.json()["error"]
         assert unknown.json()["code"] == "not_found"
+
+
+async def test_a_disconnected_request_cancels_the_read():
+    cancelled = False
+
+    class Gone:
+        async def is_disconnected(self) -> bool:
+            return True
+
+    async def slow() -> str:
+        nonlocal cancelled
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
+        return "finished"
+
+    assert await _run_or_disconnect(Gone(), slow(), poll_seconds=0.001) is None
+    assert cancelled
 
 
 async def test_unexpected_errors_return_a_json_500():

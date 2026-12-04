@@ -47,6 +47,11 @@ read-only API plus a browser app and a CLI.
 - **Source failure is not an empty result.** The API returns an `error` field
   and the UI says that the source is unavailable. A successful empty result
   looks different.
+- **Failures are cached briefly.** A failed directory, week or day read is
+  retried after 5 seconds; a failed seat lookup for one building is retried
+  after 10 seconds. Each building read has a 20-second budget; availability and
+  board have 45-second budgets. A timeout returns `code: "source_timeout"`.
+  Client disconnects cancel the server-side read.
 
 ## Quick start
 
@@ -76,8 +81,14 @@ uv run room-scout serve --host 0.0.0.0 --port 8000
 ```
 
 There is no authentication and no per-user state. Put it behind your own HTTPS
-proxy and access control if you run it for more than yourself. One process
-shares the directory, snapshot and seat caches across all visitors.
+proxy and access control if you run it for more than yourself. Run a single
+worker: the directory, snapshot, seat and failure caches plus the single-flight
+locks are all per process. A multi-worker deployment would duplicate upstream
+traffic and bypass those locks. Add rate limiting at the proxy; the application
+does not implement its own limiter.
+
+Application warnings for upstream failures go through Python logging under the
+`room_scout.*` logger names; uvicorn access logs remain separate.
 
 The first search may take a few seconds while the server reads the selected
 buildings. A search with a seat minimum may take longer because seats are read

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 
-from room_scout.campus import Building, CampusClient
+from room_scout.campus import Building, CampusClient, CampusUnavailable
 from room_scout.rooms import BuildingDay
 
 FETCH_CONCURRENCY = 6
+BUILDING_TIMEOUT_SECONDS = 20.0
 
 
 def select_buildings(
@@ -33,20 +34,25 @@ async def fetch_days(
     week: int | None,
     fetched_at: str,
     include_capacity: bool = False,
+    timeout_seconds: float = BUILDING_TIMEOUT_SECONDS,
 ) -> tuple[list[BuildingDay], dict[int, str]]:
     """Read every building concurrently, keeping each failure separate."""
     semaphore = asyncio.Semaphore(FETCH_CONCURRENCY)
 
     async def load(building: Building) -> BuildingDay:
         async with semaphore:
-            return await client.building_day(
-                building,
-                today=today,
-                weekday=weekday,
-                week=week,
-                fetched_at=fetched_at,
-                include_capacity=include_capacity,
-            )
+            try:
+                async with asyncio.timeout(timeout_seconds):
+                    return await client.building_day(
+                        building,
+                        today=today,
+                        weekday=weekday,
+                        week=week,
+                        fetched_at=fetched_at,
+                        include_capacity=include_capacity,
+                    )
+            except TimeoutError as exc:
+                raise CampusUnavailable(f"{building.name} 读取超时") from exc
 
     results = await asyncio.gather(
         *(load(building) for building in buildings), return_exceptions=True

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -241,3 +242,30 @@ async def test_clock_and_directory_distinguish_failure_from_empty():
         "error": "教学楼接口返回了错误响应",
         "code": "source_unavailable",
     }
+
+
+async def test_availability_times_out_with_a_structured_error(monkeypatch):
+    async def slow_fetch(*args, **kwargs):
+        await asyncio.sleep(1)
+        return [], {}
+
+    monkeypatch.setattr("room_scout.scout.fetch_days", slow_fetch)
+    monkeypatch.setattr("room_scout.scout.AVAILABILITY_BUDGET_SECONDS", 0.01)
+    payload = await scout().availability(query(campuses="3"))
+    assert payload["code"] == "source_timeout"
+    assert payload["error"] == "教室数据读取超时。"
+    assert payload["rooms"] == []
+    assert payload["window"] == {"start": "16:00", "end": "18:00"}
+
+
+async def test_board_times_out_with_a_structured_error(monkeypatch):
+    async def slow_building_day(*args, **kwargs):
+        await asyncio.sleep(1)
+
+    scout_instance = scout()
+    monkeypatch.setattr(scout_instance.client, "building_day", slow_building_day)
+    monkeypatch.setattr("room_scout.scout.BOARD_BUDGET_SECONDS", 0.01)
+    payload = await scout_instance.board(126)
+    assert payload["code"] == "source_timeout"
+    assert payload["error"] == "教室数据读取超时。"
+    assert payload["rooms"] == []

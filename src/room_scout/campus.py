@@ -10,6 +10,7 @@ the same building share one request.
 from __future__ import annotations
 
 import asyncio
+import logging
 import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -41,8 +42,12 @@ SNAPSHOT_TTL_SECONDS = 90.0
 DIRECTORY_TTL_SECONDS = 6 * 60 * 60.0
 WEEK_TTL_SECONDS = 30 * 60.0
 CAPACITY_CONCURRENCY = 6
+FAILURE_TTL_SECONDS = 5.0
+CAPACITY_FAILURE_TTL_SECONDS = 10.0
 
 T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
 
 
 class CampusUnavailable(RuntimeError):
@@ -62,6 +67,11 @@ class Campus:
     id: int
     name: str
     buildings: tuple[Building, ...]
+
+
+@dataclass(frozen=True)
+class _Failure:
+    message: str
 
 
 @dataclass(frozen=True)
@@ -103,6 +113,7 @@ class CampusClient:
         self._capacity_semaphore = asyncio.Semaphore(CAPACITY_CONCURRENCY)
         self._capacity_locks: dict[int, asyncio.Lock] = {}
         self._capacity: dict[int, BuildingCapacity] = {}
+        self._capacity_failures: dict[int, tuple[float, str]] = {}
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -163,18 +174,49 @@ class CampusClient:
             self._session_ready = False
         raise CampusUnavailable(last_error or "教室详情接口不可用")
 
-    async def _cached(self, key: str, ttl: float, load: Callable[[], Awaitable[T]]) -> T:
+    @staticmethod
+    def _fresh(entry: _Entry | None) -> bool:
+        return entry is not None and entry.expires > monotonic()
+
+    def _cache_get(self, key: str) -> _Entry | None:
         entry = self._cache.get(key)
-        if entry is not None and entry.expires > monotonic():
+        if not self._fresh(entry):
+            return None
+        assert entry is not None
+        return entry
+
+    def _cache_raise(self, entry: _Entry) -> None:
+        if isinstance(entry.value, _Failure):
+            raise CampusUnavailable(entry.value.message)
+
+    async def _cached(self, key: str, ttl: float, load: Callable[[], Awaitable[T]]) -> T:
+        entry = self._cache_get(key)
+        if entry is not None:
+            self._cache_raise(entry)
             return cast("T", entry.value)
         lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock:
-            entry = self._cache.get(key)
-            if entry is not None and entry.expires > monotonic():
+            entry = self._cache_get(key)
+            if entry is not None:
+                self._cache_raise(entry)
                 return cast("T", entry.value)
-            value = await load()
+            try:
+                value = await load()
+            except CampusUnavailable as exc:
+                # A short negative cache prevents an outage from turning every
+                # visitor request into another upstream timeout.
+                self._cache[key] = _Entry(_Failure(str(exc)), monotonic() + FAILURE_TTL_SECONDS)
+                logger.warning("campus read failed key=%s: %s", key, exc)
+                raise
             self._cache[key] = _Entry(value, monotonic() + ttl)
             return value
+
+    def _capacity_failure(self, building_id: int) -> str | None:
+        failed = self._capacity_failures.get(building_id)
+        if failed is None or failed[0] <= monotonic():
+            self._capacity_failures.pop(building_id, None)
+            return None
+        return failed[1]
 
     async def directory(self) -> tuple[Campus, ...]:
         """Campuses and their buildings; slow-changing, cached for hours."""
@@ -281,23 +323,44 @@ class CampusClient:
         if not room_ids:
             return BuildingCapacity(self._stamp(), True, {})
         if not refresh:
+            failed = self._capacity_failure(building.id)
+            if failed is not None:
+                raise CampusUnavailable(failed)
             cached = await self._fresh_capacity(building.id, room_ids)
             if cached is not None:
                 return cached
         lock = self._capacity_locks.setdefault(building.id, asyncio.Lock())
         async with lock:
             if not refresh:
+                failed = self._capacity_failure(building.id)
+                if failed is not None:
+                    raise CampusUnavailable(failed)
                 cached = await self._fresh_capacity(building.id, room_ids)
                 if cached is not None:
                     return cached
             previous = await self._stored_capacity(building.id)
             fetched = await self._fetch_capacities(room_ids)
             if not fetched:
+                message = f"{building.name} 的座位数暂时读不到"
                 if previous is not None:
+                    logger.warning("capacity unavailable building=%s; using cached", building.id)
                     return previous
-                raise CampusUnavailable(f"{building.name} 的座位数暂时读不到")
+                self._capacity_failures[building.id] = (
+                    monotonic() + CAPACITY_FAILURE_TTL_SECONDS,
+                    message,
+                )
+                logger.warning("capacity unavailable building=%s: %s", building.id, message)
+                raise CampusUnavailable(message)
+            if len(fetched) < len(room_ids):
+                logger.warning(
+                    "capacity partial building=%s fetched=%d requested=%d",
+                    building.id,
+                    len(fetched),
+                    len(room_ids),
+                )
             value = merge(previous, fetched, room_ids, self._stamp())
             self._capacity[building.id] = value
+            self._capacity_failures.pop(building.id, None)
             if self.store is not None:
                 try:
                     await save_capacity(self.store, building.id, value)

@@ -54,12 +54,12 @@
 
 ### Phase 3 — Failure resilience
 
-- [ ] `CampusClient` 增加失败负缓存（目录/周/单楼快照）。
-- [ ] 座位读取增加失败负缓存，避免故障期反复打满详情接口。
-- [ ] 单楼读取、availability、board 增加整体超时预算。
-- [ ] 应用级日志：上游失败、部分楼栋失败、容量部分失败。
-- [ ] API 在客户端断开时取消底层任务（availability/board）。
-- [ ] 新增负缓存、超时和部分失败的测试。
+- [x] `CampusClient` 增加失败负缓存（目录/周/单楼快照）。
+- [x] 座位读取增加失败负缓存，避免故障期反复打满详情接口。
+- [x] 单楼读取、availability、board 增加整体超时预算。
+- [x] 应用级日志：上游失败、部分楼栋失败、容量部分失败。
+- [x] API 在客户端断开时取消底层任务（availability/board）。
+- [x] 新增负缓存、超时和部分失败的测试。
 
 验收：上游全挂时连续请求在负缓存窗口内快速失败；`./check` 通过。
 
@@ -89,7 +89,7 @@
 | Baseline | `./check` | 通过（commit `942b37f`） |
 | 1 | `./check` | 通过（82 pytest / 21 vitest / build） |
 | 2 | `./check` | 通过（83 pytest / 21 vitest / build） |
-| 3 | 待填 | 待填 |
+| 3 | `./check` | 通过（89 pytest / 21 vitest / build） |
 | 4 | 待填 | 待填 |
 | 5 | 待填 | 待填 |
 
