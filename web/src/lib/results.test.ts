@@ -4,6 +4,7 @@ import {
   durationLabel,
   freeAfterLabel,
   groupRooms,
+  isWindowStale,
   nextArrangement,
   occupancyLabel,
   resultCountLabel,
@@ -64,6 +65,19 @@ describe("result helpers", () => {
     expect(roomMeta(unknown)).toBe("一层 · 座位未知");
     expect(occupancyLabel(room())).toBe("4 人");
     expect(roomMeta(room())).toBe("一层 · 62 座");
+  });
+
+  it("detects a search window that has already ended", () => {
+    const window = { start: "16:00", end: "18:00" };
+    expect(
+      isWindowStale(window, new Date("2026-12-04T17:59:00+08:00"), "Asia/Shanghai"),
+    ).toBe(false);
+    expect(
+      isWindowStale(window, new Date("2026-12-04T18:00:00+08:00"), "Asia/Shanghai"),
+    ).toBe(true);
+    expect(isWindowStale({ start: "16:00", end: "bad" }, new Date(), "Asia/Shanghai")).toBe(
+      false,
+    );
   });
 
   it("describes durations and truncated totals clearly", () => {

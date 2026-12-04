@@ -54,6 +54,9 @@ limiting at a reverse proxy.
   answers an out-of-range window with a warning.
 - The browser requests up to 200 rows, groups them by campus and building, and
   states when the list is truncated. The server's `limit` default remains 40.
+- The board highlights the current class section and offers a "现在" action that
+  scrolls that column into view. When a search window has ended, the results
+  stop auto-refreshing and offer "按现在重新查找".
 
 ## CLI
 

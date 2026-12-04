@@ -344,6 +344,17 @@ it("keeps a board source failure actionable", async () => {
   await waitFor(() => expect(fetchBoard).toHaveBeenCalledTimes(2));
 });
 
+it("shows a stale-window notice for an expired result", async () => {
+  vi.setSystemTime(new Date("2026-12-04T18:00:00+08:00"));
+  mockHappyPath();
+  renderPage();
+
+  expect(await screen.findByText("这个查询时间窗已经结束。")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "按现在重新查找" }),
+  ).toBeInTheDocument();
+});
+
 it("opens a building board from a result group", async () => {
   mockHappyPath();
   renderPage();

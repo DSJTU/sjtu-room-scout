@@ -1,4 +1,5 @@
-import type { CampusAvailability, CampusRoomMatch } from "../types";
+import { clockMinutes, minutesOfClock } from "./section-clock";
+import type { CampusAvailability, CampusRoomMatch, CampusWindow } from "../types";
 
 export interface ResultGroup {
   key: string;
@@ -68,6 +69,15 @@ export function resultCountLabel(
   return data.total > data.rooms.length
     ? `共 ${data.total} 间，显示前 ${data.rooms.length} 间`
     : `${data.total} 间可用`;
+}
+
+export function isWindowStale(
+  window: CampusWindow,
+  now: Date,
+  timeZone?: string,
+): boolean {
+  const end = minutesOfClock(window.end);
+  return end !== null && clockMinutes(now, timeZone) >= end;
 }
 
 export const RESULT_SORT_LABEL = "自习室优先 · 人数少 · 空闲久";

@@ -42,12 +42,20 @@ function availability(overrides: Partial<CampusAvailability> = {}): CampusAvaila
   };
 }
 
-function renderResults(data: CampusAvailability) {
+function renderResults(
+  data: CampusAvailability,
+  {
+    stale = false,
+    onUseNow = vi.fn(),
+  }: { stale?: boolean; onUseNow?: () => void } = {},
+) {
   const props = {
     data,
     timezone: "Asia/Shanghai",
+    stale,
     onRefresh: vi.fn(),
     onRetry: vi.fn(),
+    onUseNow,
     onRelax: vi.fn(),
     onOpenBoard: vi.fn(),
   };
@@ -78,6 +86,14 @@ describe("CampusResults", () => {
     expect(props.onRelax).toHaveBeenCalledWith({ requireClassAfter: false });
     fireEvent.click(screen.getByRole("button", { name: "清除余量限制" }));
     expect(props.onRelax).toHaveBeenCalledWith({ minFreeAfter: 0 });
+  });
+
+  it("offers a current search for an expired window", () => {
+    const props = renderResults(availability(), { stale: true });
+
+    expect(screen.getByText("这个查询时间窗已经结束。")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "按现在重新查找" }));
+    expect(props.onUseNow).toHaveBeenCalled();
   });
 
   it("keeps a source failure distinct from an empty result", () => {

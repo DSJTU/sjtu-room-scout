@@ -78,11 +78,17 @@ the test setup. Verified with typecheck, 42 tests, and the production build.
 
 ### Phase 3: Stale search window
 
-- [ ] Add `isWindowStale` and tests.
-- [ ] Stop polling expired windows and pass stale state/action to results.
-- [ ] Render the stale notice with a "search now" action that preserves the
+- [x] Add `isWindowStale` and tests.
+- [x] Stop polling expired windows and pass stale state/action to results.
+- [x] Render the stale notice with a "search now" action that preserves the
       preferred duration.
-- [ ] Update README and tests.
+- [x] Update README and tests.
+
+Notes: `isWindowStale` compares the server's returned window end with the
+campus clock. `App` stops the 90-second refresh for an expired applied window,
+while `CampusResults` shows a warning and a "按现在重新查找" action. The action
+uses `defaultWindow` and `preferredMinutes`, so a late-day clamp does not erase
+the user's saved duration. Verified with typecheck and 45 tests; README updated.
 
 ### Phase 4: Loading and finish
 

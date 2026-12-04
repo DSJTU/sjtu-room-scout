@@ -8,14 +8,17 @@ import { CampusFilters } from "./features/CampusFilters";
 import { CampusResults } from "./features/CampusResults";
 import {
   availabilityRequest,
+  defaultWindow,
   draftFromPreferences,
   draftProblem,
+  endClock,
   isDayEnded,
   preferencesFromDraft,
   sameQuery,
   type CampusDraft,
 } from "./lib/draft";
 import { friendlyError, friendlySourceError } from "./lib/errors";
+import { isWindowStale } from "./lib/results";
 import { campusDateLabel } from "./lib/section-clock";
 import { useNow } from "./lib/use-now";
 import { cn } from "./lib/cn";
@@ -59,12 +62,16 @@ export function App() {
   );
 
   const dayEnded = isDayEnded(now, timezone);
+  const appliedEnd = endClock(applied);
+  const appliedStale = appliedEnd
+    ? isWindowStale({ start: applied.start, end: appliedEnd }, now, timezone)
+    : false;
   const appliedQuery = useMemo(() => availabilityRequest(applied), [applied]);
   const availability = useQuery({
     queryKey: ["availability", appliedQuery],
     queryFn: ({ signal }) => fetchAvailability(appliedQuery, signal),
     enabled: view === "find" && !dayEnded,
-    refetchInterval: view === "find" && !dayEnded ? 90_000 : false,
+    refetchInterval: view === "find" && !dayEnded && !appliedStale ? 90_000 : false,
     retry: false,
   });
   const board = useQuery({
@@ -114,6 +121,13 @@ export function App() {
     setApplied(next);
     persist(next);
   };
+  const searchNow = () => {
+    const window = defaultWindow(now, applied.preferredMinutes ?? applied.minutes, timezone);
+    const next = { ...applied, start: window.start, minutes: window.minutes };
+    setDraft(next);
+    setApplied(next);
+    persist(next);
+  };
   const openBoard = (buildingId: number) => {
     refreshBoard.reset();
     setBoardBuilding(buildingId);
@@ -151,6 +165,9 @@ export function App() {
   const availabilityError = availability.isError
     ? friendlyError(availability.error)
     : null;
+  const staleWindow = availability.data
+    ? isWindowStale(availability.data.window, now, timezone)
+    : false;
   const dateLabel = campusDateLabel(clock.data?.date, timezone);
   const weekLabel = clock.data?.week ? `第 ${clock.data.week} 教学周` : "教学周未知";
 
@@ -263,8 +280,10 @@ export function App() {
                     data={availability.data}
                     timezone={timezone}
                     refreshing={availability.isFetching && !availability.isPending}
+                    stale={staleWindow}
                     onRefresh={() => void availability.refetch()}
                     onRetry={() => void availability.refetch()}
+                    onUseNow={searchNow}
                     onRelax={relax}
                     onOpenBoard={openBoard}
                   />

@@ -16,8 +16,10 @@ interface ResultProps {
   data: CampusAvailability;
   timezone?: string;
   refreshing?: boolean;
+  stale?: boolean;
   onRefresh: () => void;
   onRetry: () => void;
+  onUseNow: () => void;
   onRelax: (patch: { requireClassAfter?: boolean; minFreeAfter?: number }) => void;
   onOpenBoard: (buildingId: number) => void;
 }
@@ -26,8 +28,10 @@ export function CampusResults({
   data,
   timezone,
   refreshing = false,
+  stale = false,
   onRefresh,
   onRetry,
+  onUseNow,
   onRelax,
   onOpenBoard,
 }: ResultProps) {
@@ -75,6 +79,15 @@ export function CampusResults({
           <span className="tabular-nums">更新于 {updated}</span>
         </p>
       </div>
+
+      {stale && (
+        <PageStatus
+          state="warning"
+          message="这个查询时间窗已经结束。"
+          detail="结果对应过去的时间窗，已停止自动刷新。"
+          action={{ label: "按现在重新查找", onClick: onUseNow }}
+        />
+      )}
 
       {data.warnings.length > 0 && (
         <div
