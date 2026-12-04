@@ -6,7 +6,8 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from room_scout.service import NotFoundError, RequestError, Scout, parse_query
+from room_scout.query import NotFoundError, RequestError, parse_query
+from room_scout.scout import Scout
 from upstream import respond, upstream_client
 
 NOW = datetime(2026, 12, 4, 16, 0, tzinfo=ZoneInfo("Asia/Shanghai"))
@@ -97,6 +98,7 @@ async def test_availability_uses_the_saved_style_heuristic_and_reports_scope():
     assert payload["total"] == 3
     assert payload["truncated"] is False
     assert payload["error"] is None
+    assert payload["code"] is None
     assert [item["name"] for item in payload["buildings"]] == ["上院", "中院", "新上院"]
     assert payload["buildings"][1]["courseData"] is False
     assert payload["warnings"] == []
@@ -168,6 +170,7 @@ async def test_a_source_failure_is_a_payload_error_not_an_empty_result():
     assert payload["total"] == 0
     assert payload["buildings"] == []
     assert payload["error"] == "教学楼接口返回了错误响应"
+    assert payload["code"] == "source_unavailable"
 
 
 async def test_an_unknown_campus_is_a_request_error_and_an_unknown_building_is_404():
@@ -189,6 +192,7 @@ async def test_board_returns_the_matrix_sections_and_seats():
     assert payload["capacityKnown"] == 4
     assert payload["courseData"] is True
     assert payload["error"] is None
+    assert payload["code"] is None
     first = payload["rooms"][0]
     assert first["name"] == "上院100"
     assert first["seats"] == 301
@@ -207,6 +211,7 @@ async def test_board_reports_a_source_failure_with_a_complete_shape():
     assert payload["week"] is None
     assert len(payload["sections"]) == 14
     assert payload["error"] == "教学楼接口返回了错误响应"
+    assert payload["code"] == "source_unavailable"
 
 
 async def test_clock_and_directory_distinguish_failure_from_empty():
@@ -228,6 +233,7 @@ async def test_clock_and_directory_distinguish_failure_from_empty():
     broken_clock = await broken.clock()
     assert broken_clock["week"] is None
     assert broken_clock["error"] == "教学楼接口返回了错误响应"
+    assert broken_clock["code"] == "source_unavailable"
     assert len(broken_clock["sections"]) == 14
     broken_directory = await broken.directory()
     assert broken_directory == {

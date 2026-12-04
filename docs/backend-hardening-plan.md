@@ -44,11 +44,11 @@
 
 ### Phase 2 — Query/scout split and structured errors
 
-- [ ] 新增 `query.py`（参数校验、`RequestError`/`NotFoundError`）。
-- [ ] 新增 `scout.py`（编排）；删除 `service.py` 并更新所有 import。
-- [ ] 错误响应和来源故障载荷增加 `code`；`ErrorPayload` 固定为 `{error, code}`。
-- [ ] API 响应统一 `Cache-Control: no-store`；新增 500 JSON 错误处理与日志。
-- [ ] 更新 CLI、测试和生成契约。
+- [x] 新增 `query.py`（参数校验、`RequestError`/`NotFoundError`）。
+- [x] 新增 `scout.py`（编排）；删除 `service.py` 并更新所有 import。
+- [x] 错误响应和来源故障载荷增加 `code`；`ErrorPayload` 固定为 `{error, code}`。
+- [x] API 响应统一 `Cache-Control: no-store`；新增 500 JSON 错误处理与日志。
+- [x] 更新 CLI、测试和生成契约。
 
 验收：`./check` 通过；400/404/500 与来源故障均有稳定 code。
 
@@ -88,7 +88,7 @@
 | --- | --- | --- |
 | Baseline | `./check` | 通过（commit `942b37f`） |
 | 1 | `./check` | 通过（82 pytest / 21 vitest / build） |
-| 2 | 待填 | 待填 |
+| 2 | `./check` | 通过（83 pytest / 21 vitest / build） |
 | 3 | 待填 | 待填 |
 | 4 | 待填 | 待填 |
 | 5 | 待填 | 待填 |

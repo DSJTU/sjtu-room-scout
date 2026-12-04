@@ -15,8 +15,9 @@ from room_scout import __version__
 from room_scout.api import create_app
 from room_scout.campus import CampusClient
 from room_scout.contract import CampusAvailability, CampusBoard, CampusDirectory
+from room_scout.query import AvailabilityQuery, RequestError, parse_query
+from room_scout.scout import Scout
 from room_scout.sections import SECTIONS
-from room_scout.service import AvailabilityQuery, RequestError, Scout, parse_query
 from room_scout.store import MemoryState, SqliteState, StateStore, default_state_path
 
 STATE_TEXT = {"class": "课", "closed": "关", "free": "空"}

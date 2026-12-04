@@ -7,10 +7,12 @@ by the upstream client; the browser keeps its own filter defaults locally.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -18,8 +20,13 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from room_scout.campus import CampusClient
-from room_scout.service import RequestError, Scout, parse_query
+from room_scout.contract import INTERNAL_ERROR, NOT_FOUND
+from room_scout.payloads import error_payload
+from room_scout.query import RequestError, parse_query
+from room_scout.scout import Scout
 from room_scout.store import StateStore
+
+logger = logging.getLogger(__name__)
 
 _BROWSER_HEADERS = {
     "Cache-Control": "no-store",
@@ -37,6 +44,10 @@ _BROWSER_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }
+
+
+def _json(payload: Any, *, status_code: int = 200) -> JSONResponse:
+    return JSONResponse(payload, status_code=status_code, headers={"Cache-Control": "no-store"})
 
 
 def _default_web_dist() -> Path | None:
@@ -62,17 +73,17 @@ def create_app(
         await campus.aclose()
 
     async def health(_: Request) -> Response:
-        return JSONResponse({"ok": True})
+        return _json({"ok": True})
 
     async def clock(_: Request) -> Response:
-        return JSONResponse(await scout.clock())
+        return _json(await scout.clock())
 
     async def directory(_: Request) -> Response:
-        return JSONResponse(await scout.directory())
+        return _json(await scout.directory())
 
     async def availability(request: Request) -> Response:
         query = parse_query(dict(request.query_params), scout.now())
-        return JSONResponse(await scout.availability(query))
+        return _json(await scout.availability(query))
 
     async def board(request: Request) -> Response:
         raw_building = (request.query_params.get("building") or "").strip()
@@ -84,26 +95,30 @@ def create_app(
             raise RequestError("building 需要整数。") from exc
         raw_refresh = (request.query_params.get("refreshCapacity") or "").strip().lower()
         refresh = raw_refresh in {"1", "true", "yes", "on"}
-        return JSONResponse(await scout.board(building_id, refresh_capacity=refresh))
+        return _json(await scout.board(building_id, refresh_capacity=refresh))
 
     async def request_error(_: Request, exc: Exception) -> Response:
-        if isinstance(exc, RequestError):
-            return JSONResponse({"error": str(exc)}, status_code=exc.status)
-        raise exc
+        if not isinstance(exc, RequestError):
+            raise exc
+        return _json(error_payload(str(exc), exc.code), status_code=exc.status)
+
+    async def internal_error(_: Request, exc: Exception) -> Response:
+        logger.error("unhandled API error", exc_info=exc)
+        return _json(error_payload("服务器内部错误。", INTERNAL_ERROR), status_code=500)
 
     async def static(request: Request) -> Response:
         path = request.path_params["path"]
         if path == "api" or path.startswith("api/"):
-            return JSONResponse({"error": "API not found"}, status_code=404)
+            return _json(error_payload("API not found", NOT_FOUND), status_code=404)
         if dist is None:
-            return JSONResponse(
-                {"error": "浏览器界面尚未构建。请先运行 pnpm --dir web build。"},
+            return _json(
+                error_payload("浏览器界面尚未构建。请先运行 pnpm --dir web build。", NOT_FOUND),
                 status_code=404,
             )
         root = await asyncio.to_thread(dist.resolve)
         candidate = await asyncio.to_thread((root / path).resolve)
         if not candidate.is_relative_to(root):
-            return JSONResponse({"error": "Not found"}, status_code=404)
+            return _json(error_payload("Not found", NOT_FOUND), status_code=404)
         if await asyncio.to_thread(candidate.is_file):
             if path.startswith("assets/"):
                 return FileResponse(
@@ -115,11 +130,11 @@ def create_app(
                 headers=_BROWSER_HEADERS if candidate.suffix == ".html" else None,
             )
         if Path(path).suffix:
-            return JSONResponse({"error": "Not found"}, status_code=404)
+            return _json(error_payload("Not found", NOT_FOUND), status_code=404)
         index = dist / "index.html"
         if await asyncio.to_thread(index.is_file):
             return FileResponse(index, media_type="text/html", headers=_BROWSER_HEADERS)
-        return JSONResponse({"error": "浏览器界面尚未构建。"}, status_code=404)
+        return _json(error_payload("浏览器界面尚未构建。", NOT_FOUND), status_code=404)
 
     app = Starlette(
         routes=[
@@ -131,7 +146,7 @@ def create_app(
             Route("/{path:path}", static),
         ],
         lifespan=lifespan,
-        exception_handlers={RequestError: request_error},
+        exception_handlers={RequestError: request_error, Exception: internal_error},
     )
     app.state.scout = scout
     return app

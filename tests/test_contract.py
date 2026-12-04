@@ -25,8 +25,9 @@ from room_scout.payloads import (
     failed_building_status,
     room_match_payload,
 )
+from room_scout.query import parse_query
 from room_scout.rooms import BuildingDay, Query, RoomDay, room_match
-from room_scout.service import Scout, parse_query
+from room_scout.scout import Scout
 from upstream import upstream_client
 
 NOW = datetime(2026, 12, 4, 16, 0, tzinfo=ZoneInfo("Asia/Shanghai"))

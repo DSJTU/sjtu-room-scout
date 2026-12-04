@@ -142,7 +142,9 @@ curl 'http://127.0.0.1:8000/api/board?building=126'
 
 A source failure is HTTP 200 with a non-null `error` and `code`
 (`source_unavailable`); an empty result has neither. Bad parameters are HTTP
-400 with `{"error": "..."}`. An unknown building on `/api/board` is HTTP 404.
+400 with `code: "invalid_query"`; an unknown building is HTTP 404 with
+`code: "not_found"`; an unexpected failure is HTTP 500 with
+`code: "internal_error"`. Every API JSON response is `Cache-Control: no-store`.
 
 The browser contract is generated from the Python wire types. After changing a
 payload, run:
@@ -193,7 +195,8 @@ src/room_scout/
   contract.py    typed JSON wire contract (source of browser types)
   payloads.py    camelCase payload builders
   contract_gen.py generated TypeScript emitter and --check mode
-  service.py     validated query + availability/board/directory/clock payloads
+  query.py       validated query parameters and typed request errors
+  scout.py       availability/board/directory/clock orchestration
   api.py         Starlette API and SPA static serving
   cli.py         serve / free / board / directory / sections
 scripts/

@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
+from starlette.routing import Route
 
 from room_scout.api import create_app
 from upstream import respond, upstream_client
@@ -34,6 +35,7 @@ async def test_health_clock_and_directory():
         health = await http.get("/api/health")
         assert health.status_code == 200
         assert health.json() == {"ok": True}
+        assert health.headers["cache-control"] == "no-store"
 
         clock = await http.get("/api/clock")
         assert clock.status_code == 200
@@ -59,6 +61,7 @@ async def test_availability_returns_rooms_and_distinguishes_a_source_error():
             },
         )
         assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
         payload = response.json()
         assert [room["name"] for room in payload["rooms"]] == ["上院103", "上院101"]
         assert payload["window"] == {"start": "16:00", "end": "18:00"}
@@ -76,6 +79,7 @@ async def test_availability_rejects_bad_parameters_with_400():
             response = await http.get("/api/availability", params=params)
             assert response.status_code == 400
             assert needle in response.json()["error"]
+            assert response.json()["code"] == "invalid_query"
 
 
 async def test_availability_reports_a_source_failure_as_a_payload_error():
@@ -87,6 +91,7 @@ async def test_availability_reports_a_source_failure_as_a_payload_error():
         assert response.status_code == 200
         payload = response.json()
         assert payload["error"] == "教学楼接口返回了错误响应"
+        assert payload["code"] == "source_unavailable"
         assert payload["rooms"] == []
         assert payload["total"] == 0
 
@@ -108,6 +113,25 @@ async def test_board_serves_one_building_and_404_for_an_unknown_one():
         unknown = await http.get("/api/board", params={"building": "999"})
         assert unknown.status_code == 404
         assert "找不到" in unknown.json()["error"]
+        assert unknown.json()["code"] == "not_found"
+
+
+async def test_unexpected_errors_return_a_json_500():
+    app = make_app()
+
+    async def boom(_):
+        raise RuntimeError("boom")
+
+    app.routes.insert(-1, Route("/api/boom", boom))
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://scout.test") as http:
+        response = await http.get("/api/boom")
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": "服务器内部错误。",
+        "code": "internal_error",
+    }
+    assert response.headers["cache-control"] == "no-store"
 
 
 async def test_static_serves_the_spa_and_hashed_assets(tmp_path: Path):
@@ -132,10 +156,10 @@ async def test_static_serves_the_spa_and_hashed_assets(tmp_path: Path):
 
         missing = await http.get("/api/nope")
         assert missing.status_code == 404
-        assert missing.json() == {"error": "API not found"}
+        assert missing.json() == {"error": "API not found", "code": "not_found"}
         bare_api = await http.get("/api")
         assert bare_api.status_code == 404
-        assert bare_api.json() == {"error": "API not found"}
+        assert bare_api.json() == {"error": "API not found", "code": "not_found"}
 
         missing_asset = await http.get("/assets/missing.js")
         assert missing_asset.status_code == 404
