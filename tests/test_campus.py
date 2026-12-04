@@ -271,7 +271,57 @@ async def test_partial_capacity_preserves_known_rooms_and_fetches_missing():
     third = await client.capacity(SHANGHAI, (450, 451), partial=True)
     assert calls["detail"] == 2
 
-    full = await client.capacity(SHANGHAI, (450, 451, 452, 453), refresh=True)
+    # A full building read fills the missing rooms instead of reusing a
+    # candidate-only cache for an hour.
+    full = await client.capacity(SHANGHAI, (450, 451, 452, 453))
     assert full.complete is True
     assert calls["detail"] == 6
+    await client.capacity(SHANGHAI, (450, 451, 452, 453))
+    assert calls["detail"] == 6
     assert third.rooms[450].seats == 301
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"buildList": "not-a-list"},
+        {"buildList": [None]},
+        {"buildList": [{"id": "not-an-int", "name": "闵行校区"}]},
+    ],
+)
+async def test_malformed_directory_payloads_are_unavailable(data):
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"code": 200, "data": data})
+
+    client = upstream_client(handler)
+    with pytest.raises(CampusUnavailable):
+        await client.directory()
+
+
+async def test_directory_single_flight_reads_upstream_once():
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        if request.url.path == "/build/findAreaBuild":
+            calls += 1
+        return respond(request)
+
+    client = upstream_client(handler)
+    results = await asyncio.gather(*(client.directory() for _ in range(5)))
+    assert len(results) == 5
+    assert calls == 1
+
+
+async def test_a_malformed_building_payload_is_unavailable():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/build/findBuildRoomType":
+            return httpx.Response(200, json={"code": 200, "data": {}})
+        return respond(request)
+
+    client = upstream_client(handler)
+    with pytest.raises(CampusUnavailable, match="格式已变化"):
+        await client.building_day(
+            SHANGHAI, today="2026-12-04", weekday=5, week=12, fetched_at=stamp()
+        )

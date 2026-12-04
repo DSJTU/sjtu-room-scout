@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from room_scout.capacity import BuildingCapacity
+from room_scout.coerce import int_or_none
 from room_scout.sections import (
     DAY_END_MINUTES,
     SECTIONS,
@@ -65,6 +66,8 @@ class RoomDay:
     room_type: str | None = None
 
     def state(self, section: int) -> RoomState:
+        if not 1 <= section <= len(self.states):
+            raise IndexError(f"section {section} is outside 1..{len(self.states)}")
         return self.states[section - 1]
 
     def course_at(self, section: int) -> Course | None:
@@ -102,16 +105,6 @@ def with_capacity(day: BuildingDay, capacity: BuildingCapacity) -> BuildingDay:
     return replace(day, rooms=rooms, capacity_fetched_at=capacity.fetched_at)
 
 
-def _int(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        return int(value.strip())
-    return None
-
-
 def weeks_of(text: Any) -> frozenset[int]:
     if not isinstance(text, str):
         return frozenset()
@@ -119,8 +112,8 @@ def weeks_of(text: Any) -> frozenset[int]:
 
 
 def _course(raw: dict[str, Any]) -> Course | None:
-    start = _int(raw.get("startSection"))
-    end = _int(raw.get("endSection"))
+    start = int_or_none(raw.get("startSection"))
+    end = int_or_none(raw.get("endSection"))
     if start is None or end is None or not 1 <= start <= end <= len(SECTIONS):
         return None
     teacher = (raw.get("teacherName") or "").strip() or None
@@ -129,8 +122,8 @@ def _course(raw: dict[str, Any]) -> Course | None:
     name = (raw.get("courseName") or "").strip()
     if not name or name == "其它":
         name = org or ("借用" if source == "borrowed" else "课程")
-    first_week = _int(raw.get("startWeek"))
-    last_week = _int(raw.get("endWeek"))
+    first_week = int_or_none(raw.get("startWeek"))
+    last_week = int_or_none(raw.get("endWeek"))
     weeks = f"{first_week}–{last_week}" if first_week is not None and last_week is not None else ""
     return Course(name=name, teacher=teacher, source=source, start=start, end=end, weeks=weeks)
 
@@ -148,8 +141,8 @@ def closed_sections(rows: list[dict[str, Any]]) -> dict[str, frozenset[int]]:
         section_map = row.get("sectionMap")
         if isinstance(section_map, dict):
             for key, value in section_map.items():
-                index = _int(key)
-                if index is not None and 1 <= index <= len(SECTIONS) and _int(value) == 0:
+                index = int_or_none(key)
+                if index is not None and 1 <= index <= len(SECTIONS) and int_or_none(value) == 0:
                     closed.add(index)
         elif isinstance(row.get("closeSections"), str):
             closed.update(weeks_of(row["closeSections"]))
@@ -178,14 +171,14 @@ def normalize_building(
             occupancy_data = True
             for item in floor.get("roomStuNumbs") or []:
                 if isinstance(item, dict):
-                    room_id = _int(item.get("roomId"))
-                    count = _int(item.get("actualStuNum"))
+                    room_id = int_or_none(item.get("roomId"))
+                    count = int_or_none(item.get("actualStuNum"))
                     if room_id is not None and count is not None:
                         occupancy[room_id] = count
         for room_index, child in enumerate(floor.get("children") or []):
             if not isinstance(child, dict):
                 continue
-            room_id = _int(child.get("id") or child.get("nodeId"))
+            room_id = int_or_none(child.get("id") or child.get("nodeId"))
             name = str(child.get("name") or "").strip()
             if room_id is None or not name:
                 continue
@@ -198,7 +191,7 @@ def normalize_building(
                     continue
                 if week is not None and week not in weeks_of(entry.get("assignedWeeks")):
                     continue
-                if _int(entry.get("dayinweek")) not in (None, weekday):
+                if int_or_none(entry.get("dayinweek")) not in (None, weekday):
                     continue
                 course = _course(entry)
                 if course is None:

@@ -2,6 +2,8 @@
 
 > 本文件记录 2026-12-04 后端审查后的修复计划、决策与验证结果。目标是在不重写
 > 现有领域模型的前提下，把 API 契约、故障期行为和服务层职责收敛到可长期维护的形态。
+>
+> **状态：已完成。**
 
 ## 目标
 
@@ -74,11 +76,11 @@
 
 ### Phase 5 — Edge cases, docs, final verification
 
-- [ ] 集中整数/文本解析 helper，移除三份 `_int`。
-- [ ] `default_state_path` 尊重 `XDG_CACHE_HOME`。
-- [ ] `RoomDay.state` 越界给出明确错误；`AvailabilityQuery` 去掉冗余字段。
-- [ ] README 记录单 worker、代理限流、来源故障 200+code、契约生成。
-- [ ] 全量 `./check`，并抽样验证真实上游与故障态。
+- [x] 集中整数/文本解析 helper，移除三份 `_int`。
+- [x] `default_state_path` 尊重 `XDG_CACHE_HOME`。
+- [x] `RoomDay.state` 越界给出明确错误；`AvailabilityQuery` 去掉冗余字段。
+- [x] README 记录单 worker、代理限流、来源故障 200+code、契约生成。
+- [x] 全量 `./check`，并抽样验证真实上游与故障态。
 
 验收：所有阶段集成通过；文档与行为一致；无未提交改动。
 
@@ -91,10 +93,16 @@
 | 2 | `./check` | 通过（83 pytest / 21 vitest / build） |
 | 3 | `./check` | 通过（89 pytest / 21 vitest / build） |
 | 4 | `./check` | 通过（93 pytest / 21 vitest / build） |
-| 5 | 待填 | 待填 |
+| 5 | `./check` | 通过（106 pytest / 21 vitest / build） |
+| Live | 正常上游 + 不可达上游 | 200 envelope；故障 code `source_unavailable`；负缓存后请求 ~0.02s；board 座位 58/58 |
 
 ## 提交记录
 
 | 阶段 | commit | message |
 | --- | --- | --- |
-| Baseline | 待填 | 待填 |
+| Baseline | `942b37f` | `feat: add standalone SJTU room scout` |
+| 1 | `a0b16d5` | `feat(contract): type API payloads and generate browser types` |
+| 2 | `f3a47aa` | `refactor(backend): split query/scout and structure API errors` |
+| 3 | `12081a0` | `fix(upstream): cache failures and bound classroom reads` |
+| 4 | `597d4f3` | `perf(capacity): fetch seats only for candidate rooms` |
+| 5 | 见 `git log` | 本次收尾 |

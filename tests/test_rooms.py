@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from room_scout import parse_clock
 from room_scout.payloads import board_payload, room_match_payload
 from room_scout.rooms import (
@@ -330,3 +332,13 @@ def test_a_study_room_still_loses_to_a_closure():
     day = build([raw_room(2, "上院101", [], occupancy=9, study=True)], close)
     query = window("16:00", "17:40", min_free_after=20, require_class_after=True)
     assert room_match(day, day.rooms[0], query) is None
+
+
+def test_room_state_rejects_a_section_outside_the_timetable():
+    day = build([raw_room(1, "上院100", [])])
+    room = day.rooms[0]
+    assert room.state(1) == "free"
+    with pytest.raises(IndexError):
+        room.state(0)
+    with pytest.raises(IndexError):
+        room.state(15)

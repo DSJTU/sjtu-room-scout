@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from room_scout.coerce import int_or_none, text_or_none
 from room_scout.store import StateStore
 
 CAPACITY_KEY = "campus.capacity.{building_id}"
@@ -43,22 +44,6 @@ class BuildingCapacity:
         return sum(1 for room in self.rooms.values() if room.seats is not None)
 
 
-def _int(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        return int(value.strip())
-    return None
-
-
-def _text(value: Any) -> str | None:
-    if not isinstance(value, str):
-        return None
-    return value.strip() or None
-
-
 def parse_detail(data: Any, room_id: int) -> RoomCapacity | None:
     """One ``findRoomDetail`` payload -> capacity, or None when it is not a room.
 
@@ -70,7 +55,7 @@ def parse_detail(data: Any, room_id: int) -> RoomCapacity | None:
     build = data.get("build")
     if not isinstance(build, dict):
         return None
-    if str(build.get("type") or "") != "5" or _int(build.get("id")) != room_id:
+    if str(build.get("type") or "") != "5" or int_or_none(build.get("id")) != room_id:
         return None
     values: dict[str, str] = {}
     for item in data.get("roomAttrList") or []:
@@ -80,13 +65,13 @@ def parse_detail(data: Any, room_id: int) -> RoomCapacity | None:
                 values[item["code"]] = value
             elif isinstance(value, int) and not isinstance(value, bool):
                 values[item["code"]] = str(value)
-    room_type = _text(build.get("roomTypeNames"))
+    room_type = text_or_none(build.get("roomTypeNames"))
     if room_type is None and not values:
         return None
     return RoomCapacity(
-        seats=_int(values.get(INFO_SEATS)),
-        exam_seats=_int(values.get(INFO_EXAM_SEATS)),
-        study_seats=_int(values.get(INFO_STUDY_SEATS)),
+        seats=int_or_none(values.get(INFO_SEATS)),
+        exam_seats=int_or_none(values.get(INFO_EXAM_SEATS)),
+        study_seats=int_or_none(values.get(INFO_STUDY_SEATS)),
         room_type=room_type,
     )
 
@@ -158,14 +143,14 @@ async def load_capacity(store: StateStore, building_id: int) -> BuildingCapacity
         return None
     rooms: dict[int, RoomCapacity] = {}
     for key, value in stored.items():
-        room_id = _int(key)
+        room_id = int_or_none(key)
         if room_id is None or not isinstance(value, dict):
             continue
         rooms[room_id] = RoomCapacity(
-            seats=_int(value.get("seats")),
-            exam_seats=_int(value.get("examSeats")),
-            study_seats=_int(value.get("studySeats")),
-            room_type=_text(value.get("roomType")),
+            seats=int_or_none(value.get("seats")),
+            exam_seats=int_or_none(value.get("examSeats")),
+            study_seats=int_or_none(value.get("studySeats")),
+            room_type=text_or_none(value.get("roomType")),
         )
     return BuildingCapacity(
         fetched_at=fetched_at,

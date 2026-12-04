@@ -166,25 +166,14 @@ class Scout:
             raise RequestError("所选范围内没有教学楼。")
         if len(selected) > MAX_BUILDINGS:
             raise RequestError(f"一次最多查询 {MAX_BUILDINGS} 栋楼。")
-        try:
-            async with asyncio.timeout(AVAILABILITY_BUDGET_SECONDS):
-                days, failures = await fetch_days(
-                    self.client,
-                    selected,
-                    today=today.isoformat(),
-                    weekday=today.isoweekday(),
-                    week=week,
-                    fetched_at=fetched_at,
-                )
-        except TimeoutError:
-            logger.warning("availability timed out buildings=%d", len(selected))
-            return _availability_error(
-                moment,
-                query,
-                week=week,
-                error=TIMEOUT_MESSAGE,
-                code=SOURCE_TIMEOUT,
-            )
+        days, failures = await fetch_days(
+            self.client,
+            selected,
+            today=today.isoformat(),
+            weekday=today.isoweekday(),
+            week=week,
+            fetched_at=fetched_at,
+        )
         if query.min_seats is not None:
             pre_query = _domain_query(query, min_seats=None)
             candidates, _ = match_rooms(days, pre_query)
@@ -295,24 +284,14 @@ class Scout:
         if building is None:
             raise NotFoundError("找不到这栋教学楼。")
         try:
-            async with asyncio.timeout(BOARD_BUDGET_SECONDS):
-                day = await self.client.building_day(
-                    building,
-                    today=moment.date().isoformat(),
-                    weekday=moment.date().isoweekday(),
-                    week=week,
-                    fetched_at=moment.isoformat(timespec="seconds"),
-                    include_capacity=True,
-                    refresh_capacity=refresh_capacity,
-                )
-        except TimeoutError:
-            logger.warning("board timed out building=%s", building_id)
-            return empty_board(
-                building_id,
+            day = await self.client.building_day(
+                building,
+                today=moment.date().isoformat(),
+                weekday=moment.date().isoweekday(),
                 week=week,
-                error=TIMEOUT_MESSAGE,
-                code=SOURCE_TIMEOUT,
-                building=building,
+                fetched_at=moment.isoformat(timespec="seconds"),
+                include_capacity=True,
+                refresh_capacity=refresh_capacity,
             )
         except CampusUnavailable as exc:
             return empty_board(

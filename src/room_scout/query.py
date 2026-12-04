@@ -41,7 +41,6 @@ class NotFoundError(RequestError):
 class AvailabilityQuery:
     start: int
     end: int
-    minutes: int
     min_free_after: int = DEFAULT_MIN_FREE_AFTER
     require_class_after: bool = True
     max_occupancy: int | None = None
@@ -50,6 +49,10 @@ class AvailabilityQuery:
     room_kind: RoomKind = "any"
     min_seats: int | None = None
     limit: int = DEFAULT_LIMIT
+
+    @property
+    def minutes(self) -> int:
+        return self.end - self.start
 
 
 def _text(params: Mapping[str, str], name: str) -> str:
@@ -155,7 +158,6 @@ def parse_query(params: Mapping[str, str], now: datetime) -> AvailabilityQuery:
     return AvailabilityQuery(
         start=start,
         end=end,
-        minutes=minutes,
         min_free_after=margin,
         require_class_after=require_class_after,
         max_occupancy=cap,

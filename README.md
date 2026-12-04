@@ -173,7 +173,8 @@ uv run python scripts/generate_contract.py
 Filter defaults are stored in the browser's `localStorage`; there are no
 accounts and the server keeps no user data. The server's only persistent state
 is a local SQLite cache of room seat counts, in
-`~/.cache/sjtu-room-scout/state.db` by default. Nothing is sent anywhere except
+`~/.cache/sjtu-room-scout/state.db` by default (or
+`$XDG_CACHE_HOME/sjtu-room-scout/state.db` when set). Nothing is sent anywhere except
 the campus information site.
 
 ## Tests and checks
@@ -207,6 +208,7 @@ src/room_scout/
   search.py      building selection and concurrent day reads
   contract.py    typed JSON wire contract (source of browser types)
   payloads.py    camelCase payload builders
+  coerce.py      tolerant integer/text parsing for upstream JSON
   contract_gen.py generated TypeScript emitter and --check mode
   query.py       validated query parameters and typed request errors
   scout.py       availability/board/directory/clock orchestration

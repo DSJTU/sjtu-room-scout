@@ -8,6 +8,7 @@ dependency. Values are JSON documents. Tests use ``MemoryState``.
 from __future__ import annotations
 
 import asyncio
+import os
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -98,4 +99,6 @@ class SqliteState:
 
 
 def default_state_path() -> Path:
-    return Path.home() / ".cache" / "sjtu-room-scout" / "state.db"
+    cache = os.environ.get("XDG_CACHE_HOME", "").strip()
+    root = Path(cache).expanduser() if cache else Path.home() / ".cache"
+    return root / "sjtu-room-scout" / "state.db"

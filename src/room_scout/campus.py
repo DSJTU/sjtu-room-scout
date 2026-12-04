@@ -29,6 +29,7 @@ from room_scout.capacity import (
     parse_detail,
     save_capacity,
 )
+from room_scout.coerce import int_or_none
 from room_scout.rooms import BuildingDay, normalize_building, with_capacity
 from room_scout.store import StateStore
 
@@ -229,7 +230,7 @@ class CampusClient:
             for area in data["buildList"]:
                 if not isinstance(area, dict):
                     continue
-                campus_id = _int(area.get("id"))
+                campus_id = int_or_none(area.get("id"))
                 campus_name = str(area.get("name") or "").strip()
                 if campus_id is None or not campus_name:
                     continue
@@ -237,7 +238,7 @@ class CampusClient:
                 for child in area.get("children") or []:
                     if not isinstance(child, dict):
                         continue
-                    building_id = _int(child.get("id"))
+                    building_id = int_or_none(child.get("id"))
                     building_name = str(child.get("name") or "").strip()
                     if building_id is None or not building_name:
                         continue
@@ -263,7 +264,7 @@ class CampusClient:
             data = await self._post("/course/findCurSemesterExt", {})
             if not isinstance(data, dict):
                 raise CampusUnavailable("教学周信息格式已变化")
-            return _int(data.get("week"))
+            return int_or_none(data.get("week"))
 
         return await self._cached("week", WEEK_TTL_SECONDS, load)
 
@@ -288,11 +289,11 @@ class CampusClient:
         value = await self._stored_capacity(building_id)
         if value is None or not is_fresh(value.fetched_at, value.complete, self.now()):
             return None
-        # A fresh but partial row is deliberately reused for an hour for a full
-        # building read; a candidate-only read must have every requested room.
-        if value.complete and not set(room_ids) <= set(value.rooms):
+        # A full read needs a complete row; a candidate-only read may reuse a
+        # fresh partial row when it already covers the requested rooms.
+        if not value.complete and not require_all:
             return None
-        if require_all and not set(room_ids) <= set(value.rooms):
+        if not set(room_ids) <= set(value.rooms):
             return None
         return value
 
@@ -440,16 +441,6 @@ class CampusClient:
             # Seats are an addition; the timetable and closure map stay usable.
             return day
         return with_capacity(day, capacity)
-
-
-def _int(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        return int(value.strip())
-    return None
 
 
 def _source_date(rows: list[dict[str, Any]]) -> str | None:
