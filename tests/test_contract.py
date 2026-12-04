@@ -108,7 +108,8 @@ async def test_availability_payloads_match_the_contract():
 
 
 def test_generated_browser_contract_is_current():
-    assert TARGET.read_text() == render_contract()
+    assert TARGET.read_text(encoding="utf-8") == render_contract()
+    assert b"\r\n" not in TARGET.read_bytes()
 
 
 def test_contract_literals_are_the_domain_literals():

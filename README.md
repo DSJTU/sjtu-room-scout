@@ -144,11 +144,13 @@ web/             React app: compact search, grouped results, full board, API cli
 The last applied filter preferences (everything except the start time) persist
 in the browser's `localStorage`; there are no accounts. `恢复默认` restores the
 built-in filters.
-The server's only persistent state is a local SQLite seat cache, by default
-`~/.cache/sjtu-room-scout/state.db` (or
-`$XDG_CACHE_HOME/sjtu-room-scout/state.db`). Nothing is sent anywhere except
-the campus information site. Run one worker and add rate limiting at the proxy;
-upstream failures are logged under `room_scout.*`.
+The server's only persistent state is a local SQLite seat cache. On POSIX it
+defaults to `~/.cache/sjtu-room-scout/state.db` (or
+`$XDG_CACHE_HOME/sjtu-room-scout/state.db`); on Windows it defaults to
+`%LOCALAPPDATA%\sjtu-room-scout\state.db`. `--state` overrides either. Nothing
+is sent anywhere except the campus information site. Run one worker and add
+rate limiting at the proxy; upstream failures are logged under
+`room_scout.*`.
 
 This is an unofficial read of a public campus system. It can break when the
 upstream format changes and cannot know about locks, exams, cleaning or events

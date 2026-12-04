@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from room_scout import store as store_module
 from room_scout.store import MemoryState, SqliteState, default_state_path
 
 
@@ -33,5 +34,29 @@ def test_default_state_path_respects_xdg_cache_home(monkeypatch, tmp_path):
 
 
 def test_default_state_path_falls_back_to_home(monkeypatch):
+    monkeypatch.setattr(store_module.sys, "platform", "linux")
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     assert default_state_path() == Path.home() / ".cache" / "sjtu-room-scout" / "state.db"
+
+
+def test_default_state_path_on_windows_uses_local_app_data(monkeypatch, tmp_path):
+    monkeypatch.setattr(store_module.sys, "platform", "win32")
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert default_state_path() == tmp_path / "sjtu-room-scout" / "state.db"
+
+
+def test_default_state_path_on_windows_falls_back_to_user_profile(monkeypatch):
+    monkeypatch.setattr(store_module.sys, "platform", "win32")
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    assert default_state_path() == (
+        Path.home() / "AppData" / "Local" / "sjtu-room-scout" / "state.db"
+    )
+
+
+def test_default_state_path_prefers_xdg_on_windows(monkeypatch, tmp_path):
+    monkeypatch.setattr(store_module.sys, "platform", "win32")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert default_state_path() == tmp_path / "xdg" / "sjtu-room-scout" / "state.db"

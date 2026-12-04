@@ -48,10 +48,17 @@ checks, and documentation. The API/contract and web behavior stay unchanged.
 
 ### Phase 1: Platform paths, encoding, and line endings
 
-- [ ] Add Windows cache-root selection and tests.
-- [ ] Make contract generation deterministic UTF-8/LF and test it.
-- [ ] Add `.gitattributes` for LF sources and CRLF Windows scripts.
-- [ ] Update the README cache-path and Windows path notes.
+- [x] Add Windows cache-root selection and tests.
+- [x] Make contract generation deterministic UTF-8/LF and test it.
+- [x] Add `.gitattributes` for LF sources and CRLF Windows scripts.
+- [x] Update the README cache-path and Windows path notes.
+
+Notes: `_cache_root` now checks `XDG_CACHE_HOME`, then `LOCALAPPDATA` on
+`sys.platform == "win32"`, then `%USERPROFILE%\AppData\Local`, with the POSIX
+fallback unchanged. Tests simulate Windows without constructing a WindowsPath
+on Linux. Contract generation reads/writes explicit UTF-8 and LF. `.gitattributes`
+forces LF for text and CRLF for PowerShell/cmd scripts. Verified with targeted
+pytest, mypy, Ruff, and `contract_gen --check`.
 
 ### Phase 2: Windows check entry points
 

@@ -133,13 +133,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     rendered = render_contract()
     if args.check:
-        current = TARGET.read_text() if TARGET.exists() else ""
+        current = ""
+        if TARGET.exists():
+            with TARGET.open("r", encoding="utf-8") as handle:
+                current = handle.read()
         if current != rendered:
             print(f"{TARGET} is stale; run uv run python -m room_scout.contract_gen")
             return 1
         return 0
     TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(rendered)
+    with TARGET.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(rendered)
     print(f"wrote {TARGET}")
     return 0
 

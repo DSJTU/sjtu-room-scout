@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sqlite3
+import sys
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -98,7 +99,18 @@ class SqliteState:
             connection.commit()
 
 
+def _cache_root() -> Path:
+    """Return the platform cache root, honoring an explicit XDG override."""
+    xdg_cache = os.environ.get("XDG_CACHE_HOME", "").strip()
+    if xdg_cache:
+        return Path(xdg_cache).expanduser()
+    if sys.platform == "win32":
+        local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+        if local_app_data:
+            return Path(local_app_data).expanduser()
+        return Path.home() / "AppData" / "Local"
+    return Path.home() / ".cache"
+
+
 def default_state_path() -> Path:
-    cache = os.environ.get("XDG_CACHE_HOME", "").strip()
-    root = Path(cache).expanduser() if cache else Path.home() / ".cache"
-    return root / "sjtu-room-scout" / "state.db"
+    return _cache_root() / "sjtu-room-scout" / "state.db"
