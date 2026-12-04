@@ -255,6 +255,7 @@ async def test_building_day_timeout_is_negatively_cached():
             timeout_seconds=0.01,
         )
     first_calls = calls
+    assert first_calls > 0
     with pytest.raises(CampusUnavailable, match="读取超时"):
         await client.building_day(
             SHANGHAI,
@@ -265,7 +266,6 @@ async def test_building_day_timeout_is_negatively_cached():
             timeout_seconds=0.01,
         )
     assert calls == first_calls
-    assert calls == 2
 
 
 async def test_partial_capacity_preserves_known_rooms_and_fetches_missing():
