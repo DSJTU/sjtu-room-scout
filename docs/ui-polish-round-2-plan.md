@@ -66,9 +66,15 @@ Verified with `pnpm --dir web typecheck`, `pnpm --dir web test` (41 tests), and
 
 ### Phase 2: Board keyboard and scroll polish
 
-- [ ] Make the matrix scroll container a focusable, labelled region.
-- [ ] Add stable scrollbar/overscroll styles and verify sticky layers.
-- [ ] Test the region and the scroll-into-view action.
+- [x] Make the matrix scroll container a focusable, labelled region.
+- [x] Add stable scrollbar/overscroll styles and verify sticky layers.
+- [x] Test the region and the scroll-into-view action.
+
+Notes: the scroll card now has `role="region"`, `tabIndex={0}`, an accessible
+name and a mobile hint. It uses stable scrollbar gutters and contained
+horizontal overscroll. The "现在" action calls `scrollIntoView` with
+`block: "nearest"` and `inline: "center"`; jsdom gets a scrollIntoView shim in
+the test setup. Verified with typecheck, 42 tests, and the production build.
 
 ### Phase 3: Stale search window
 

@@ -375,6 +375,23 @@ it("does not mark a section current during a break", async () => {
   ).not.toBeInTheDocument();
 });
 
+it("scrolls to the current section when requested", async () => {
+  mockHappyPath();
+  renderPage();
+
+  await screen.findByText("上院100");
+  fireEvent.click(screen.getByRole("button", { name: "完整课表" }));
+  await screen.findByRole("table", { name: /每间教室当天 14 个节次/ });
+  const scroll = vi
+    .spyOn(Element.prototype, "scrollIntoView")
+    .mockImplementation(() => {});
+  fireEvent.click(screen.getByRole("button", { name: /定位到当前节次/ }));
+  expect(scroll).toHaveBeenCalledWith(
+    expect.objectContaining({ block: "nearest", inline: "center" }),
+  );
+  scroll.mockRestore();
+});
+
 it("shows the full matrix and course detail for one building", async () => {
   mockHappyPath();
   renderPage();
@@ -399,6 +416,10 @@ it("shows the full matrix and course detail for one building", async () => {
   expect(
     screen.getByRole("button", { name: /定位到当前节次：第 9 节/ }),
   ).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: /上院课表，可左右滚动/ })).toHaveAttribute(
+    "tabindex",
+    "0",
+  );
   expect(screen.getByText("课程明细（1 条）")).toBeInTheDocument();
   fireEvent.click(screen.getByText("课程明细（1 条）"));
   expect(screen.getByText("高等数学")).toBeInTheDocument();

@@ -200,6 +200,16 @@
     @apply text-end;
   }
 
+  .matrix-scroll {
+    scrollbar-gutter: stable;
+    overscroll-behavior-x: contain;
+  }
+
+  .matrix-scroll:focus-visible {
+    outline: 2px solid hsl(var(--accent) / 0.6);
+    outline-offset: 2px;
+  }
+
   .matrix {
     width: 100%;
     border-collapse: separate;

@@ -165,9 +165,15 @@ export function CampusBoardView({
             <PageStatus state="empty" message="这栋楼暂时没有教室数据。" />
           ) : (
             <>
-              <p className="m-0 text-xs text-ink-soft md:hidden">左右滑动查看 14 个节次</p>
+              <p id="board-scroll-hint" className="m-0 text-xs text-ink-soft md:hidden">
+                左右滑动查看 14 个节次
+              </p>
               <div
                 ref={tableRef}
+                role="region"
+                tabIndex={0}
+                aria-label={`${data.name}课表，可左右滚动查看 14 个节次`}
+                aria-describedby="board-scroll-hint"
                 className="matrix-scroll max-h-[72vh] overflow-auto rounded-xl border border-line bg-surface"
               >
                 <table className="matrix">
