@@ -55,6 +55,7 @@ jobs:
           uv run python -c "from zoneinfo import ZoneInfo; ZoneInfo('Asia/Shanghai')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          Remove-Item Env:XDG_CACHE_HOME -ErrorAction SilentlyContinue
           $cache = uv run python -c "from room_scout.store import default_state_path; print(default_state_path())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $cache = ($cache | Out-String).Trim()
