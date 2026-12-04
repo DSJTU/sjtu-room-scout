@@ -1,0 +1,98 @@
+# Web UI Redesign Plan
+
+Status: in progress. Scope is `web/` only; the Python API and the generated
+contract stay unchanged.
+
+## Goals
+
+- Make the search view answer one question first: which rooms are usable in the
+  chosen window today.
+- Reduce duplicate chrome and move low-frequency filters behind progressive
+  disclosure.
+- Fix the late-evening default window, expose result truncation, and replace
+  raw upstream errors with actionable states.
+- Keep the section clock as a single compact status line.
+- Keep both views, every existing filter, local preferences, dark mode, and the
+  existing polling intervals.
+
+## Decisions
+
+- **Section clock**: keep it. Remove the current duplicate render and show one
+  instance in the page context line instead of the masthead.
+- **Preferences**: save the last applied search automatically. Remove the
+  "保存为默认" button; offer "恢复默认" under advanced filters.
+- **Result cap**: request the API maximum of 200 and state truncation plainly.
+  No server pagination in this change.
+- **Time control**: use a controlled 24-hour `HH:mm` field instead of the native
+  time input so the UI never falls back to an AM/PM locale rendering.
+- **Day bounds**: the browser restricts searches to 08:00-22:00 and shows an
+  ended state after 22:00. The API still accepts out-of-range windows.
+- **Navigation**: use a segmented navigation control with `aria-current`
+  instead of an incomplete tablist.
+- **No new dependencies**: React, TanStack Query, and Tailwind only.
+
+## Acceptance Criteria
+
+- [ ] Default search after 20:50 ends by 22:00; after 22:00 a clear ended state
+      replaces an invalid request.
+- [ ] At 390x844 the default search panel is roughly half its previous height
+      and the result heading or first group is visible in the first screen.
+- [ ] Results are grouped by campus and building; each row shows free-until and
+      the next arrangement exactly once.
+- [ ] A 298-match query shows up to 200 rows with explicit truncation copy.
+- [ ] Source failure, empty result, missing-course-data, and truncation states
+      are visually distinct and actionable.
+- [ ] The board table scrolls inside its card on mobile and keeps the header and
+      room column readable.
+- [ ] Interactive targets meet 36px desktop / 44px touch guidance, and keyboard
+      focus is visible.
+- [ ] `./check` passes with updated frontend tests and a production build.
+
+## Phases
+
+### Phase 1: Foundations and shell
+
+- [ ] Design tokens, compact masthead, context line, and status component.
+- [ ] Remove the duplicate section-clock render while keeping one instance.
+- [ ] Update shell tests and verify typecheck/test/build.
+
+### Phase 2: Search panel and safe defaults
+
+- [ ] Add 08:00-22:00 bounds, `defaultWindow`, and late-day ended state.
+- [ ] Replace the native time input with a 24-hour field.
+- [ ] Collapse buildings and advanced filters; remove the save button.
+- [ ] Autosave the applied query and update draft/search tests.
+
+### Phase 3: Results
+
+- [ ] Group rooms by campus and building with counts and board links.
+- [ ] Rebuild row semantics around free-until and `nextLabel`.
+- [ ] Raise the request limit to 200 and distinguish truncation, partial data,
+      source failure, and empty results.
+- [ ] Add result helpers/tests and update App tests.
+
+### Phase 4: Building board
+
+- [ ] Grouped building selector, clearer stats, and refresh copy.
+- [ ] Free-forward matrix colors, sticky table header/room column, larger cells.
+- [ ] Mobile horizontal scroll hint and compact course details.
+- [ ] Update board tests and verify at 1440/390 in light and dark mode.
+
+### Phase 5: Polish and documentation
+
+- [ ] Contrast, focus, target sizes, reduced motion, and dead-code cleanup.
+- [ ] Update README for the UI behavior changes.
+- [ ] Run the full `./check` suite and a production-build walkthrough.
+
+## Verification
+
+Each phase runs the targeted frontend checks before its commit. The final phase
+runs `./check`, which includes Ruff, mypy, pytest, the contract check, web
+typecheck, web tests, and the production build.
+
+## Notes
+
+- The server sort (`match_rooms`) is intentional: self-study rooms first, then
+  known and lower occupancy, then longer free windows. The UI explains this
+  rather than changing it.
+- Live upstream data varies; assertions use fixtures, not live room counts.
