@@ -28,17 +28,17 @@
 
 ### Phase 0 — Baseline
 
-- [ ] 提交当前已验证的独立项目，建立可分阶段比较的基线。
-- [ ] 本计划文档随基线提交。
+- [x] 提交当前已验证的独立项目，建立可分阶段比较的基线。
+- [x] 本计划文档随基线提交。
 
 ### Phase 1 — Typed contract and generated browser types
 
-- [ ] 新增 `room_scout/contract.py`（TypedDict + Literal + error code）。
-- [ ] 新增 `room_scout/payloads.py`，把 wire payload 从领域层移出。
-- [ ] `rooms.py` 只保留领域对象与匹配规则。
-- [ ] 生成 `web/src/contract.ts`；`web/src/types.ts` 只保留请求类型并 re-export。
-- [ ] 新增精确 key-set 契约测试与生成器一致性测试。
-- [ ] 更新 README 布局与 `./check`。
+- [x] 新增 `room_scout/contract.py`（TypedDict + Literal + error code）。
+- [x] 新增 `room_scout/payloads.py`，把 wire payload 从领域层移出。
+- [x] `rooms.py` 只保留领域对象与匹配规则。
+- [x] 生成 `web/src/contract.ts`；`web/src/types.ts` 只保留请求类型并 re-export。
+- [x] 新增精确 key-set 契约测试与生成器一致性测试。
+- [x] 更新 README 布局与 `./check`。
 
 验收：`./check` 通过；任何响应字段增删都会让契约测试或生成器检查失败。
 
@@ -86,8 +86,8 @@
 
 | 阶段 | 命令 | 结果 |
 | --- | --- | --- |
-| Baseline | `./check` | 通过 |
-| 1 | 待填 | 待填 |
+| Baseline | `./check` | 通过（commit `942b37f`） |
+| 1 | `./check` | 通过（82 pytest / 21 vitest / build） |
 | 2 | 待填 | 待填 |
 | 3 | 待填 | 待填 |
 | 4 | 待填 | 待填 |

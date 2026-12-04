@@ -11,6 +11,7 @@ from room_scout.capacity import (
     parse_detail,
     save_capacity,
 )
+from room_scout.payloads import room_match_payload
 from room_scout.rooms import (
     BuildingDay,
     Query,
@@ -149,7 +150,7 @@ def test_min_seats_excludes_rooms_without_a_known_capacity():
     matches, total = match_rooms([day], query)
     assert [match.room.name for match in matches] == ["上院100"]
     assert total == 1
-    assert matches[0].payload()["seats"] == 301
+    assert room_match_payload(matches[0])["seats"] == 301
 
 
 async def test_capacity_round_trips_through_the_state_store():

@@ -230,4 +230,8 @@ async def test_clock_and_directory_distinguish_failure_from_empty():
     assert broken_clock["error"] == "教学楼接口返回了错误响应"
     assert len(broken_clock["sections"]) == 14
     broken_directory = await broken.directory()
-    assert broken_directory == {"campuses": [], "error": "教学楼接口返回了错误响应"}
+    assert broken_directory == {
+        "campuses": [],
+        "error": "教学楼接口返回了错误响应",
+        "code": "source_unavailable",
+    }

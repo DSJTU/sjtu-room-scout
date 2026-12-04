@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 from room_scout import parse_clock
+from room_scout.payloads import board_payload, room_match_payload
 from room_scout.rooms import (
     BuildingDay,
     Query,
-    board_payload,
     closed_sections,
     match_rooms,
     normalize_building,
@@ -170,7 +170,7 @@ def test_a_room_must_be_free_for_the_whole_window_plus_the_margin():
     assert [match.room.name for match in matches] == ["上院100"]
     assert matches[0].free_until == parse_clock("18:00")
     assert matches[0].free_minutes == 20
-    assert matches[0].payload()["nextLabel"] == "18:00 有课"
+    assert room_match_payload(matches[0])["nextLabel"] == "18:00 有课"
     assert room_match(day, rooms["上院101"], window("16:00", "17:40")) is None
     # One extra minute of margin and the room no longer qualifies.
     assert room_match(day, rooms["上院100"], window("16:00", "17:40", min_free_after=21)) is None
@@ -270,8 +270,8 @@ def test_study_rooms_are_registered_and_sorted_first():
     assert [room.study for room in day.rooms] == [False, True]
     matches, _ = match_rooms([day], window("16:00", "17:40"))
     assert [match.room.name for match in matches] == ["上院101", "上院100"]
-    assert matches[0].payload()["study"] is True
-    assert matches[1].payload()["study"] is False
+    assert room_match_payload(matches[0])["study"] is True
+    assert room_match_payload(matches[1])["study"] is False
 
 
 def test_a_study_room_does_not_need_a_later_class():

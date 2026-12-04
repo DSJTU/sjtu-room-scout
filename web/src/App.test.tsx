@@ -43,10 +43,12 @@ const clock: ClockData = {
   now: "2026-12-04T16:00:00+08:00",
   sections,
   error: null,
+  code: null,
 };
 
 const directory: CampusDirectory = {
   error: null,
+  code: null,
   campuses: [
     {
       id: 3,
@@ -109,6 +111,7 @@ const availability: CampusAvailability = {
       sourceDate: "2026-12-04",
       capacityFetchedAt: "2026-12-04T16:07:00+08:00",
       error: null,
+      code: null,
     },
     {
       id: 128,
@@ -124,10 +127,12 @@ const availability: CampusAvailability = {
       sourceDate: "2026-12-04",
       capacityFetchedAt: null,
       error: null,
+      code: null,
     },
   ],
   warnings: [],
   error: null,
+  code: null,
 };
 
 const board: CampusBoard = {
@@ -171,6 +176,7 @@ const board: CampusBoard = {
     },
   ],
   error: null,
+  code: null,
 };
 
 function renderPage() {

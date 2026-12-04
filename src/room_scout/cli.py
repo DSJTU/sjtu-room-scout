@@ -14,6 +14,7 @@ import uvicorn
 from room_scout import __version__
 from room_scout.api import create_app
 from room_scout.campus import CampusClient
+from room_scout.contract import CampusAvailability, CampusBoard, CampusDirectory
 from room_scout.sections import SECTIONS
 from room_scout.service import AvailabilityQuery, RequestError, Scout, parse_query
 from room_scout.store import MemoryState, SqliteState, StateStore, default_state_path
@@ -90,7 +91,7 @@ def _filter_text(query: AvailabilityQuery) -> str:
     return f"筛选：{'，'.join(parts)}；教室类型：{kind}。"
 
 
-def _print_availability(payload: dict[str, Any], query: AvailabilityQuery) -> None:
+def _print_availability(payload: CampusAvailability, query: AvailabilityQuery) -> None:
     if payload.get("error"):
         print(f"教学楼来源不可用：{payload['error']}", file=sys.stderr)
         print("这不代表没有空教室。", file=sys.stderr)
@@ -129,7 +130,7 @@ def _print_availability(payload: dict[str, Any], query: AvailabilityQuery) -> No
         print(f"只显示前 {len(payload['rooms'])} 间；用 --limit 调整。")
 
 
-def _print_board(payload: dict[str, Any]) -> None:
+def _print_board(payload: CampusBoard) -> None:
     week = payload.get("week")
     print(
         f"{payload['campusName']} · {payload['name']}，"
@@ -177,7 +178,7 @@ async def _free(args: argparse.Namespace) -> int:
         await client.aclose()
 
 
-def _print_directory(data: dict[str, Any]) -> None:
+def _print_directory(data: CampusDirectory) -> None:
     if data.get("error"):
         print(f"教学楼来源不可用：{data['error']}", file=sys.stderr)
         return

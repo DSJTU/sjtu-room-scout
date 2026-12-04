@@ -16,7 +16,6 @@ from room_scout.capacity import BuildingCapacity
 from room_scout.sections import (
     DAY_END_MINUTES,
     SECTIONS,
-    clock_text,
     window_sections,
 )
 
@@ -87,22 +86,6 @@ class BuildingDay:
     fetched_at: str
     source_date: str | None = None
     capacity_fetched_at: str | None = None
-
-    def summary(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "name": self.name,
-            "campusId": self.campus_id,
-            "campusName": self.campus_name,
-            "roomCount": len(self.rooms),
-            "courseData": self.course_data,
-            "occupancyData": self.occupancy_data,
-            "occupancyKnown": sum(1 for room in self.rooms if room.occupancy is not None),
-            "capacityKnown": sum(1 for room in self.rooms if room.seats is not None),
-            "fetchedAt": self.fetched_at,
-            "sourceDate": self.source_date,
-            "capacityFetchedAt": self.capacity_fetched_at,
-        }
 
 
 def with_capacity(day: BuildingDay, capacity: BuildingCapacity) -> BuildingDay:
@@ -279,34 +262,6 @@ class Match:
     next_kind: NextKind
     next_course: str | None
 
-    def payload(self) -> dict[str, Any]:
-        next_label = {
-            "class": f"{clock_text(self.free_until)} 有课",
-            "closed": f"{clock_text(self.free_until)} 闭楼",
-            "end": "当日无后续安排",
-        }[self.next_kind]
-        return {
-            "id": self.room.id,
-            "name": self.room.name,
-            "roomCode": self.room.room_code,
-            "buildingId": self.building.id,
-            "buildingName": self.building.name,
-            "campusName": self.building.campus_name,
-            "floor": self.room.floor,
-            "occupancy": self.room.occupancy,
-            "windowStart": clock_text(self.start),
-            "windowEnd": clock_text(self.end),
-            "freeUntil": clock_text(self.free_until),
-            "freeMinutes": self.free_minutes,
-            "nextKind": self.next_kind,
-            "nextLabel": next_label,
-            "nextCourse": self.next_course,
-            "study": self.room.study,
-            "seats": self.room.seats,
-            "studySeats": self.room.study_seats,
-            "roomType": self.room.room_type,
-        }
-
 
 def room_match(building: BuildingDay, room: RoomDay, query: Query) -> Match | None:
     """Check one room against a minute window; None means it does not qualify."""
@@ -384,37 +339,3 @@ def match_rooms(buildings: list[BuildingDay], query: Query) -> tuple[list[Match]
         )
     )
     return matches, len(matches)
-
-
-def board_payload(building: BuildingDay) -> dict[str, Any]:
-    """One building's floor x section matrix for the full-information view."""
-    return {
-        **building.summary(),
-        "rooms": [
-            {
-                "id": room.id,
-                "name": room.name,
-                "roomCode": room.room_code,
-                "floor": room.floor,
-                "occupancy": room.occupancy,
-                "study": room.study,
-                "seats": room.seats,
-                "studySeats": room.study_seats,
-                "roomType": room.room_type,
-                "closed": sorted(room.closed),
-                "states": list(room.states),
-                "courses": [
-                    {
-                        "name": course.name,
-                        "teacher": course.teacher,
-                        "source": course.source,
-                        "start": course.start,
-                        "end": course.end,
-                        "weeks": course.weeks,
-                    }
-                    for course in room.courses
-                ],
-            }
-            for room in building.rooms
-        ],
-    }

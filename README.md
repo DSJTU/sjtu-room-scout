@@ -140,8 +140,18 @@ curl 'http://127.0.0.1:8000/api/availability?campuses=3&start=16:00&minutes=120'
 curl 'http://127.0.0.1:8000/api/board?building=126'
 ```
 
-A source failure is HTTP 200 with a non-null `error`. Bad parameters are HTTP
+A source failure is HTTP 200 with a non-null `error` and `code`
+(`source_unavailable`); an empty result has neither. Bad parameters are HTTP
 400 with `{"error": "..."}`. An unknown building on `/api/board` is HTTP 404.
+
+The browser contract is generated from the Python wire types. After changing a
+payload, run:
+
+```bash
+uv run python scripts/generate_contract.py
+```
+
+`./check` rejects a stale `web/src/contract.ts`.
 
 ## Preferences and privacy
 
@@ -180,9 +190,14 @@ src/room_scout/
   store.py       tiny SQLite/Memory key-value cache
   campus.py      upstream client, TTL caches, session and capacity handling
   search.py      building selection and concurrent day reads
+  contract.py    typed JSON wire contract (source of browser types)
+  payloads.py    camelCase payload builders
+  contract_gen.py generated TypeScript emitter and --check mode
   service.py     validated query + availability/board/directory/clock payloads
   api.py         Starlette API and SPA static serving
   cli.py         serve / free / board / directory / sections
+scripts/
+  generate_contract.py  write or check web/src/contract.ts
 web/
   src/           React app: find view, full board, filter draft, API client
 tests/           pytest suites for the domain, client, service and API

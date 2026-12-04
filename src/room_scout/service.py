@@ -11,11 +11,28 @@ import asyncio
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
 from zoneinfo import ZoneInfo
 
-from room_scout.campus import Building, CampusClient, CampusUnavailable
-from room_scout.rooms import Query, RoomKind, board_payload, match_rooms
+from room_scout.campus import CampusClient, CampusUnavailable
+from room_scout.contract import (
+    SOURCE_UNAVAILABLE,
+    CampusAvailability,
+    CampusBoard,
+    CampusBuildingStatus,
+    CampusDirectory,
+    CampusWindow,
+    ClockData,
+)
+from room_scout.payloads import (
+    board_payload,
+    building_status,
+    clock_payload,
+    directory_payload,
+    empty_board,
+    failed_building_status,
+    room_match_payload,
+)
+from room_scout.rooms import Query, RoomKind, match_rooms
 from room_scout.search import fetch_days, select_buildings
 from room_scout.sections import (
     DAY_END_MINUTES,
@@ -23,7 +40,6 @@ from room_scout.sections import (
     ClockError,
     clock_text,
     parse_clock,
-    sections_payload,
 )
 
 DEFAULT_DURATION_MINUTES = 120
@@ -180,51 +196,6 @@ def parse_query(params: Mapping[str, str], now: datetime) -> AvailabilityQuery:
     )
 
 
-def _empty_board(
-    building_id: int,
-    *,
-    week: int | None,
-    error: str | None,
-    building: Building | None = None,
-) -> dict[str, Any]:
-    return {
-        "id": building_id,
-        "name": building.name if building is not None else "",
-        "campusId": building.campus_id if building is not None else 0,
-        "campusName": building.campus_name if building is not None else "",
-        "roomCount": 0,
-        "courseData": False,
-        "occupancyData": False,
-        "occupancyKnown": 0,
-        "capacityKnown": 0,
-        "fetchedAt": None,
-        "sourceDate": None,
-        "capacityFetchedAt": None,
-        "week": week,
-        "sections": sections_payload(),
-        "rooms": [],
-        "error": error,
-    }
-
-
-def _failed_status(building: Building, message: str) -> dict[str, Any]:
-    return {
-        "id": building.id,
-        "name": building.name,
-        "campusId": building.campus_id,
-        "campusName": building.campus_name,
-        "roomCount": 0,
-        "courseData": False,
-        "occupancyData": False,
-        "occupancyKnown": 0,
-        "capacityKnown": 0,
-        "fetchedAt": None,
-        "sourceDate": None,
-        "capacityFetchedAt": None,
-        "error": message,
-    }
-
-
 class Scout:
     """One classroom read over a cached upstream client."""
 
@@ -243,7 +214,7 @@ class Scout:
     def now(self) -> datetime:
         return self._now()
 
-    async def clock(self) -> dict[str, Any]:
+    async def clock(self) -> ClockData:
         moment = self.now()
         error: str | None = None
         try:
@@ -251,45 +222,27 @@ class Scout:
         except CampusUnavailable as exc:
             week = None
             error = str(exc)
-        return {
-            "date": moment.date().isoformat(),
-            "week": week,
-            "timezone": self.timezone_name,
-            "now": moment.isoformat(timespec="seconds"),
-            "sections": sections_payload(),
-            "error": error,
-        }
+        return clock_payload(
+            date=moment.date().isoformat(),
+            week=week,
+            timezone=self.timezone_name,
+            now=moment.isoformat(timespec="seconds"),
+            error=error,
+            code=SOURCE_UNAVAILABLE if error else None,
+        )
 
-    async def directory(self) -> dict[str, Any]:
+    async def directory(self) -> CampusDirectory:
         try:
             campuses = await self.client.directory()
         except CampusUnavailable as exc:
-            return {"campuses": [], "error": str(exc)}
-        return {
-            "campuses": [
-                {
-                    "id": campus.id,
-                    "name": campus.name,
-                    "buildings": [
-                        {
-                            "id": building.id,
-                            "name": building.name,
-                            "campusId": campus.id,
-                            "campusName": campus.name,
-                        }
-                        for building in campus.buildings
-                    ],
-                }
-                for campus in campuses
-            ],
-            "error": None,
-        }
+            return directory_payload((), error=str(exc), code=SOURCE_UNAVAILABLE)
+        return directory_payload(campuses)
 
-    async def availability(self, query: AvailabilityQuery) -> dict[str, Any]:
+    async def availability(self, query: AvailabilityQuery) -> CampusAvailability:
         moment = self.now()
         today = moment.date()
         fetched_at = moment.isoformat(timespec="seconds")
-        window = {"start": clock_text(query.start), "end": clock_text(query.end)}
+        window: CampusWindow = {"start": clock_text(query.start), "end": clock_text(query.end)}
         try:
             campuses, week = await asyncio.gather(self.client.directory(), self.client.week())
         except CampusUnavailable as exc:
@@ -304,6 +257,7 @@ class Scout:
                 "buildings": [],
                 "warnings": [],
                 "error": str(exc),
+                "code": SOURCE_UNAVAILABLE,
             }
         available = [building for campus in campuses for building in campus.buildings]
         selected = select_buildings(
@@ -362,9 +316,15 @@ class Scout:
                 min_seats=query.min_seats,
             ),
         )
-        statuses = [{**day.summary(), "error": failures.get(day.id)} for day in days]
+        statuses: list[CampusBuildingStatus] = [building_status(day) for day in days]
         statuses.extend(
-            _failed_status(building, failures[building.id])
+            failed_building_status(
+                building.id,
+                name=building.name,
+                campus_id=building.campus_id,
+                campus_name=building.campus_name,
+                message=failures[building.id],
+            )
             for building in selected
             if building.id in failures
         )
@@ -373,20 +333,21 @@ class Scout:
             "week": week,
             "fetchedAt": fetched_at,
             "window": window,
-            "rooms": [match.payload() for match in matches[: query.limit]],
+            "rooms": [room_match_payload(match) for match in matches[: query.limit]],
             "total": total,
             "truncated": total > query.limit,
             "buildings": statuses,
             "warnings": warnings,
             "error": error,
+            "code": SOURCE_UNAVAILABLE if error else None,
         }
 
-    async def board(self, building_id: int, *, refresh_capacity: bool = False) -> dict[str, Any]:
+    async def board(self, building_id: int, *, refresh_capacity: bool = False) -> CampusBoard:
         moment = self.now()
         try:
             campuses, week = await asyncio.gather(self.client.directory(), self.client.week())
         except CampusUnavailable as exc:
-            return _empty_board(building_id, week=None, error=str(exc))
+            return empty_board(building_id, week=None, error=str(exc), code=SOURCE_UNAVAILABLE)
         building = next(
             (item for campus in campuses for item in campus.buildings if item.id == building_id),
             None,
@@ -404,10 +365,11 @@ class Scout:
                 refresh_capacity=refresh_capacity,
             )
         except CampusUnavailable as exc:
-            return _empty_board(building_id, week=week, error=str(exc), building=building)
-        return {
-            **board_payload(day),
-            "week": week,
-            "sections": sections_payload(),
-            "error": None,
-        }
+            return empty_board(
+                building_id,
+                week=week,
+                error=str(exc),
+                code=SOURCE_UNAVAILABLE,
+                building=building,
+            )
+        return board_payload(day, week=week)

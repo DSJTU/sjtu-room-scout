@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 DAY_START_MINUTES = 8 * 60
 # The last section ends at 22:00; the campus publishes no sections after it.
@@ -118,9 +118,3 @@ def section_at(minutes: int) -> Moment:
                 return Moment("break", previous=previous, upcoming=item)
             return Moment("before", upcoming=item)
     return Moment("after", previous=SECTIONS[-1])
-
-
-def sections_payload() -> list[dict[str, Any]]:
-    return [
-        {"index": item.index, "start": item.start_clock, "end": item.end_clock} for item in SECTIONS
-    ]
