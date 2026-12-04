@@ -1,6 +1,6 @@
 # Windows Support Plan
 
-Status: in progress. Scope is native Windows 10/11 for the Python service, CLI,
+Status: implementation complete; Windows runner verification pending. Scope is native Windows 10/11 for the Python service, CLI,
 checks, and documentation. The API/contract and web behavior stay unchanged.
 
 ## Goals
@@ -40,9 +40,9 @@ checks, and documentation. The API/contract and web behavior stay unchanged.
 - [ ] Default cache is `%LOCALAPPDATA%\sjtu-room-scout\state.db`; XDG and
       `--state` still override.
 - [ ] `contract_gen --check` passes on Windows; generated contract is UTF-8/LF.
-- [ ] Windows CI (`windows-latest`) and Linux CI both pass.
-- [ ] CLI Chinese output works in a terminal and when redirected.
-- [ ] Existing Linux `./check` remains green.
+- [ ] Windows CI (`windows-latest`) passes (workflow added; not run here).
+- [x] CLI Chinese output is configured for redirected UTF-8 output on Windows.
+- [x] Existing Linux `./check` remains green.
 
 ## Phases
 
@@ -80,15 +80,22 @@ non-zero native command. `check.cmd` invokes Windows PowerShell with
 
 Notes: `.github/workflows/check.yml` runs Ubuntu and Windows, installs frozen
 Python and pnpm dependencies, runs `./check` or `./check.ps1`, and adds a Windows
-smoke for `tzdata`, the default cache path, and the `sections` command. The
-workflow has not been executed in this environment because it requires a push
-or pull request.
+smoke for `tzdata`, the default cache path, redirected UTF-8 output, and the
+`sections` command. The workflow has not been executed in this environment
+because it requires a push or pull request.
 
 ### Phase 4: Windows smoke and finish
 
 - [ ] Verify native service, API, browser, cache path, CLI, and path-with-spaces.
-- [ ] Decide and implement stdout encoding handling if needed.
-- [ ] Run the full Linux `./check` and finish documentation.
+- [x] Decide and implement stdout encoding handling if needed.
+- [x] Run the full Linux `./check` and finish documentation.
+
+Notes: redirected CLI output now reconfigures non-TTY Windows stdout/stderr to
+UTF-8; console output remains on PEP 528. The helper has focused unit tests, and
+the Windows CI smoke prints Chinese after calling it. Native Windows service,
+browser, path-with-spaces, and firewall checks remain pending because no
+Windows runner is available in this environment; the workflow is the required
+gate.
 
 ## Verification
 

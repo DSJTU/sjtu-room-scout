@@ -23,6 +23,28 @@ from room_scout.store import MemoryState, SqliteState, StateStore, default_state
 STATE_TEXT = {"class": "课", "closed": "关", "free": "空"}
 
 
+def _configure_windows_output() -> None:
+    """Write redirected CLI output as UTF-8 on Windows.
+
+    The Windows console uses PEP 528, but a redirected stdout/stderr can fall
+    back to the active legacy code page. Chinese command output must not fail
+    just because it is piped to a file.
+    """
+    if sys.platform != "win32":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        if stream is None:
+            continue
+        is_tty = getattr(stream, "isatty", lambda: True)()
+        reconfigure = getattr(stream, "reconfigure", None)
+        if is_tty or reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+
+
 def _duration(minutes: int) -> str:
     hours, rest = divmod(minutes, 60)
     if hours and rest:
@@ -292,6 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_windows_output()
     parser = build_parser()
     args = parser.parse_args(argv)
     handler: Any = args.handler

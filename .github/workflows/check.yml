@@ -62,5 +62,8 @@ jobs:
             throw "unexpected default cache path: $cache"
           }
 
+          uv run python -c "from room_scout.cli import _configure_windows_output; _configure_windows_output(); print('空教室')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
           uv run room-scout sections
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

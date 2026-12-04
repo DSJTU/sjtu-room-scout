@@ -39,8 +39,9 @@ uv run room-scout serve
 ```
 
 Run the full check with `.\check.ps1` from PowerShell, or `check.cmd` from
-`cmd.exe`. For a network bind, `--host 0.0.0.0` may trigger a Windows Firewall
-prompt. WSL can continue to use the Bash instructions.
+`cmd.exe`. Redirected CLI output is encoded as UTF-8 on Windows. For a network
+bind, `--host 0.0.0.0` may trigger a Windows Firewall prompt. WSL can continue
+to use the Bash instructions.
 
 To serve on a network, bind another address with `--host 0.0.0.0`. There is no
 authentication and no per-user server state. Run a single worker: caches and
