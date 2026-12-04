@@ -23,10 +23,10 @@ import httpx
 from room_scout.capacity import (
     BuildingCapacity,
     RoomCapacity,
-    is_fresh,
     load_capacity,
     merge,
     parse_detail,
+    room_is_fresh,
     save_capacity,
 )
 from room_scout.coerce import int_or_none
@@ -283,28 +283,16 @@ class CampusClient:
             self._capacity[building_id] = value
         return value
 
-    async def _fresh_capacity(
-        self, building_id: int, room_ids: tuple[int, ...], *, require_all: bool = False
-    ) -> BuildingCapacity | None:
-        value = await self._stored_capacity(building_id)
-        if value is None or not is_fresh(value.fetched_at, value.complete, self.now()):
-            return None
-        # A full read needs a complete row; a candidate-only read may reuse a
-        # fresh partial row when it already covers the requested rooms.
-        if not value.complete and not require_all:
-            return None
-        if not set(room_ids) <= set(value.rooms):
-            return None
-        return value
-
     async def _fetch_capacities(self, room_ids: tuple[int, ...]) -> dict[int, RoomCapacity]:
+        stamp = self._stamp()
+
         async def load(room_id: int) -> tuple[int, RoomCapacity | None]:
             async with self._capacity_semaphore:
                 try:
                     data = await self._post_detail(room_id)
                 except CampusUnavailable:
                     return room_id, None
-                return room_id, parse_detail(data, room_id)
+                return room_id, parse_detail(data, room_id, fetched_at=stamp)
 
         fetched: dict[int, RoomCapacity] = {}
         for room_id, value in await asyncio.gather(*(load(item) for item in room_ids)):
@@ -315,6 +303,14 @@ class CampusClient:
     def _stamp(self) -> str:
         return self.now().isoformat(timespec="seconds")
 
+    async def _store_capacity(self, building_id: int, value: BuildingCapacity) -> None:
+        self._capacity[building_id] = value
+        if self.store is not None:
+            try:
+                await save_capacity(self.store, building_id, value)
+            except (OSError, sqlite3.Error):
+                pass
+
     async def capacity(
         self,
         building: Building,
@@ -323,62 +319,86 @@ class CampusClient:
         refresh: bool = False,
         partial: bool = False,
     ) -> BuildingCapacity:
-        """Seats for one building, from memory, the store, or the source.
+        """Seats for one building, reading only missing or stale rooms.
 
-        ``partial=True`` reads only the requested rooms and preserves every
-        previously known seat; ``partial=False`` refreshes the whole building.
+        ``partial=True`` preserves every previously known seat. ``refresh=True``
+        ignores both the cache and a recent failure. A failed read returns the
+        previous cache when one exists, so a board never loses seats it already
+        had.
         """
         if not room_ids:
             return BuildingCapacity(self._stamp(), True, {})
         if not refresh:
             failed = self._capacity_failure(building.id)
             if failed is not None:
+                previous = await self._stored_capacity(building.id)
+                if previous is not None:
+                    return previous
                 raise CampusUnavailable(failed)
-            cached = await self._fresh_capacity(building.id, room_ids, require_all=partial)
-            if cached is not None:
-                return cached
         lock = self._capacity_locks.setdefault(building.id, asyncio.Lock())
         async with lock:
+            previous = await self._stored_capacity(building.id)
             if not refresh:
                 failed = self._capacity_failure(building.id)
                 if failed is not None:
+                    if previous is not None:
+                        return previous
                     raise CampusUnavailable(failed)
-                cached = await self._fresh_capacity(building.id, room_ids, require_all=partial)
-                if cached is not None:
-                    return cached
-            previous = await self._stored_capacity(building.id)
-            fetched = await self._fetch_capacities(room_ids)
+            now = self.now()
+            known = previous.rooms if previous is not None else {}
+            needed = (
+                tuple(room_ids)
+                if refresh
+                else tuple(
+                    room_id
+                    for room_id in room_ids
+                    if room_id not in known or not room_is_fresh(known[room_id], now)
+                )
+            )
+            if not needed:
+                if partial:
+                    if previous is None:
+                        raise CampusUnavailable(f"{building.name} 的座位数暂时读不到")
+                    return previous
+                rooms = (
+                    {room_id: previous.rooms[room_id] for room_id in room_ids}
+                    if previous is not None
+                    else {}
+                )
+                value = BuildingCapacity(
+                    fetched_at=previous.fetched_at if previous is not None else self._stamp(),
+                    complete=all(room_id in rooms for room_id in room_ids),
+                    rooms=rooms,
+                )
+                await self._store_capacity(building.id, value)
+                return value
+            fetched = await self._fetch_capacities(needed)
             if not fetched:
                 message = f"{building.name} 的座位数暂时读不到"
-                if previous is not None:
-                    if partial and not set(room_ids) <= set(previous.rooms):
-                        self._capacity_failures[building.id] = (
-                            monotonic() + CAPACITY_FAILURE_TTL_SECONDS,
-                            message,
-                        )
-                    logger.warning("capacity unavailable building=%s; using cached", building.id)
-                    return previous
                 self._capacity_failures[building.id] = (
                     monotonic() + CAPACITY_FAILURE_TTL_SECONDS,
                     message,
                 )
                 logger.warning("capacity unavailable building=%s: %s", building.id, message)
+                if previous is not None:
+                    return previous
                 raise CampusUnavailable(message)
-            if len(fetched) < len(room_ids):
+            value = merge(previous, fetched, room_ids, self._stamp(), partial=partial)
+            await self._store_capacity(building.id, value)
+            if len(fetched) < len(needed):
+                message = f"{building.name} 的部分座位数暂时读不到"
+                self._capacity_failures[building.id] = (
+                    monotonic() + CAPACITY_FAILURE_TTL_SECONDS,
+                    message,
+                )
                 logger.warning(
-                    "capacity partial building=%s fetched=%d requested=%d",
+                    "capacity partial building=%s fetched=%d needed=%d",
                     building.id,
                     len(fetched),
-                    len(room_ids),
+                    len(needed),
                 )
-            value = merge(previous, fetched, room_ids, self._stamp(), partial=partial)
-            self._capacity[building.id] = value
-            self._capacity_failures.pop(building.id, None)
-            if self.store is not None:
-                try:
-                    await save_capacity(self.store, building.id, value)
-                except (OSError, sqlite3.Error):
-                    pass
+            else:
+                self._capacity_failures.pop(building.id, None)
             return value
 
     async def building_day(

@@ -9,6 +9,7 @@ from room_scout.capacity import (
     load_capacity,
     merge,
     parse_detail,
+    room_is_fresh,
     save_capacity,
 )
 from room_scout.payloads import room_match_payload
@@ -177,12 +178,20 @@ def test_min_seats_excludes_rooms_without_a_known_capacity():
     assert room_match_payload(matches[0])["seats"] == 301
 
 
+def test_room_freshness_uses_the_per_room_timestamp():
+    assert room_is_fresh(RoomCapacity(62, fetched_at=NOW.isoformat()), NOW)
+    assert not room_is_fresh(
+        RoomCapacity(62, fetched_at=(NOW - timedelta(days=31)).isoformat()), NOW
+    )
+    assert not room_is_fresh(RoomCapacity(62), NOW)
+
+
 async def test_capacity_round_trips_through_the_state_store():
     store = MemoryState()
     value = BuildingCapacity(
         fetched_at=NOW.isoformat(),
         complete=True,
-        rooms={450: RoomCapacity(301, 0, None, "报告厅")},
+        rooms={450: RoomCapacity(301, 0, None, "报告厅", NOW.isoformat())},
     )
     await save_capacity(store, 126, value)
     loaded = await load_capacity(store, 126)

@@ -40,10 +40,11 @@ read-only API plus a browser app and a CLI.
 - **Unknown stays unknown.** Occupancy is the university's live estimate and is
   sometimes missing; it is never replaced with zero. A room with unknown
   occupancy is excluded when an occupancy cap is set. Seats come from a
-  separate per-room endpoint and are cached for 30 days; a room with unknown
-  seats is excluded when a seat minimum is set. Only rooms that pass the other
-  filters are looked up, and a candidate-only read merges into the building
-  cache without evicting seats already known.
+  separate per-room endpoint with a per-room 30-day timestamp; a room with
+  unknown seats is excluded when a seat minimum is set. Only rooms that pass
+  the other filters and are missing or stale are looked up. A candidate-only
+  refresh merges into the building cache without evicting or re-blessing seats
+  already known.
 - **A source gap is not availability.** Buildings without course rows are never
   offered as "free"; they are reported instead.
 - **Source failure is not an empty result.** The API returns an `error` field

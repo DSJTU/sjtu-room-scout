@@ -106,3 +106,33 @@
 | 3 | `12081a0` | `fix(upstream): cache failures and bound classroom reads` |
 | 4 | `597d4f3` | `perf(capacity): fetch seats only for candidate rooms` |
 | 5 | 见 `git log` | 本次收尾 |
+
+---
+
+## Round 2 — Review fixes
+
+> 2026-12-04 的独立审查发现座位缓存新鲜度、故障重试和契约别名仍有缺口。以下阶段
+> 用于收尾；状态随每阶段更新。
+
+### R1 — Per-room seat freshness and selective refetch
+
+- [x] `RoomCapacity` 增加每间教室的 `fetchedAt`；旧缓存回退到楼栋时间戳。
+- [x] `capacity` 只读取缺失或过期的教室，不再为一次部分失败重读整栋楼。
+- [x] 部分失败/全失败的座位读取写入负缓存；有旧缓存时返回旧缓存而不是让 board 失去座位。
+- [x] 测试：过期缓存 + 部分刷新不会延长其他教室的 TTL；部分失败后下一次只重试缺失教室；
+      全量读取只在必要时补缺失项。
+- [x] 更新 README 的座位缓存/重试说明。
+
+### R2 — Timeout failures enter the negative cache
+
+- [ ] 把单楼超时移入 `CampusClient.building_day` 的 `_cached` 读取路径。
+- [ ] 超时转换为 `CampusUnavailable`，由现有 5 秒负缓存接管。
+- [ ] 测试：连续两次超时只发起一轮上游请求；返回 `读取超时`。
+- [ ] 移除 `search.fetch_days` 外层重复超时。
+
+### R3 — Single source for contract literals and final verification
+
+- [ ] `contract.py` 复用 `rooms.py` 的 `RoomKind`/`RoomState`/`CourseSource`/`NextKind`。
+- [ ] 契约测试断言别名来自同一对象；重新生成浏览器契约。
+- [ ] 全量 `./check` 与真实上游/故障态抽样。
+- [ ] 更新本计划的验证与提交记录。

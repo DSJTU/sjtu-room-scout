@@ -31,6 +31,8 @@ class RoomCapacity:
     exam_seats: int | None = None
     study_seats: int | None = None
     room_type: str | None = None
+    # Per-room freshness: a candidate-only read must not re-bless other rooms.
+    fetched_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,7 +46,7 @@ class BuildingCapacity:
         return sum(1 for room in self.rooms.values() if room.seats is not None)
 
 
-def parse_detail(data: Any, room_id: int) -> RoomCapacity | None:
+def parse_detail(data: Any, room_id: int, *, fetched_at: str | None = None) -> RoomCapacity | None:
     """One ``findRoomDetail`` payload -> capacity, or None when it is not a room.
 
     Floor and campus nodes answer the same endpoint with a ``type`` other than
@@ -73,7 +75,12 @@ def parse_detail(data: Any, room_id: int) -> RoomCapacity | None:
         exam_seats=int_or_none(values.get(INFO_EXAM_SEATS)),
         study_seats=int_or_none(values.get(INFO_STUDY_SEATS)),
         room_type=room_type,
+        fetched_at=fetched_at,
     )
+
+
+def room_is_fresh(room: RoomCapacity, now: datetime) -> bool:
+    return room.fetched_at is not None and is_fresh(room.fetched_at, True, now)
 
 
 def is_fresh(fetched_at: str, complete: bool, now: datetime) -> bool:
@@ -146,11 +153,17 @@ async def load_capacity(store: StateStore, building_id: int) -> BuildingCapacity
         room_id = int_or_none(key)
         if room_id is None or not isinstance(value, dict):
             continue
+        room_fetched_at = text_or_none(value.get("fetchedAt"))
+        if room_fetched_at is None and "fetchedAt" not in value:
+            # Older cache rows only had the building timestamp; use it as a
+            # conservative fallback so existing caches keep working.
+            room_fetched_at = fetched_at
         rooms[room_id] = RoomCapacity(
             seats=int_or_none(value.get("seats")),
             exam_seats=int_or_none(value.get("examSeats")),
             study_seats=int_or_none(value.get("studySeats")),
             room_type=text_or_none(value.get("roomType")),
+            fetched_at=room_fetched_at,
         )
     return BuildingCapacity(
         fetched_at=fetched_at,
@@ -169,6 +182,7 @@ async def save_capacity(store: StateStore, building_id: int, value: BuildingCapa
                 "examSeats": room.exam_seats,
                 "studySeats": room.study_seats,
                 "roomType": room.room_type,
+                "fetchedAt": room.fetched_at,
             }
             for room_id, room in sorted(value.rooms.items())
         },

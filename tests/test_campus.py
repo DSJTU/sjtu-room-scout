@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 
 from room_scout.campus import Building, CampusClient, CampusUnavailable
+from room_scout.capacity import BuildingCapacity, RoomCapacity, save_capacity
 from room_scout.search import fetch_days
 from room_scout.store import MemoryState
 from upstream import respond, upstream_client
@@ -271,14 +272,77 @@ async def test_partial_capacity_preserves_known_rooms_and_fetches_missing():
     third = await client.capacity(SHANGHAI, (450, 451), partial=True)
     assert calls["detail"] == 2
 
-    # A full building read fills the missing rooms instead of reusing a
-    # candidate-only cache for an hour.
+    # A full building read fills only the missing rooms.
     full = await client.capacity(SHANGHAI, (450, 451, 452, 453))
     assert full.complete is True
-    assert calls["detail"] == 6
+    assert calls["detail"] == 4
     await client.capacity(SHANGHAI, (450, 451, 452, 453))
-    assert calls["detail"] == 6
+    assert calls["detail"] == 4
     assert third.rooms[450].seats == 301
+    assert first.rooms[450].fetched_at is not None
+
+
+async def test_a_partial_refresh_does_not_rebless_stale_rooms():
+    store = MemoryState()
+    old = (NOW - timedelta(days=31)).isoformat()
+    await save_capacity(
+        store,
+        126,
+        BuildingCapacity(
+            fetched_at=old,
+            complete=True,
+            rooms={
+                450: RoomCapacity(301, fetched_at=old),
+                451: RoomCapacity(62, fetched_at=old),
+            },
+        ),
+    )
+    calls = {"detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            calls["detail"] += 1
+        return respond(request)
+
+    client = CampusClient(
+        client=httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://ids.sjtu.edu.cn"
+        ),
+        store=store,
+        now=lambda: NOW,
+    )
+    first = await client.capacity(SHANGHAI, (450,), partial=True)
+    assert calls["detail"] == 1
+    assert first.rooms[451].fetched_at == old
+
+    full = await client.capacity(SHANGHAI, (450, 451))
+    assert calls["detail"] == 2
+    assert full.complete is True
+    assert full.rooms[451].fetched_at == NOW.isoformat(timespec="seconds")
+    assert full.rooms[451].seats == 62
+
+
+async def test_a_partial_capacity_failure_returns_cached_seats():
+    calls = {"detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            calls["detail"] += 1
+            if "roomId=452" in request.read().decode():
+                return httpx.Response(500, json={"code": 500})
+        return respond(request)
+
+    client = upstream_client(handler)
+    first = await client.capacity(SHANGHAI, (450, 452), partial=True)
+    assert set(first.rooms) == {450}
+    assert calls["detail"] == 2
+
+    # Within the failure TTL the full read returns the cached 450 rather than
+    # raising and making the board lose every seat.
+    second = await client.capacity(SHANGHAI, (450, 452))
+    assert set(second.rooms) == {450}
+    assert second.complete is False
+    assert calls["detail"] == 2
 
 
 @pytest.mark.parametrize(
