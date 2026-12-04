@@ -10,10 +10,19 @@ from __future__ import annotations
 
 from typing import Literal, TypedDict
 
-RoomKind = Literal["any", "study", "plain"]
-RoomState = Literal["class", "closed", "free"]
-CourseSource = Literal["course", "graduate", "borrowed"]
-NextKind = Literal["class", "closed", "end"]
+from room_scout.rooms import (
+    CourseSource as CourseSource,
+)
+from room_scout.rooms import (
+    NextKind as NextKind,
+)
+from room_scout.rooms import (
+    RoomKind as RoomKind,
+)
+from room_scout.rooms import (
+    RoomState as RoomState,
+)
+
 ErrorCode = Literal[
     "invalid_query",
     "not_found",

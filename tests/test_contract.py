@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import room_scout.contract as contract
+import room_scout.rooms as rooms
 from room_scout.campus import Building, Campus
 from room_scout.contract import (
     SOURCE_UNAVAILABLE,
@@ -107,3 +109,10 @@ async def test_availability_payloads_match_the_contract():
 
 def test_generated_browser_contract_is_current():
     assert TARGET.read_text() == render_contract()
+
+
+def test_contract_literals_are_the_domain_literals():
+    assert contract.RoomKind is rooms.RoomKind
+    assert contract.RoomState is rooms.RoomState
+    assert contract.CourseSource is rooms.CourseSource
+    assert contract.NextKind is rooms.NextKind

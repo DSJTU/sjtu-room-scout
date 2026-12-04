@@ -95,6 +95,10 @@
 | 4 | `./check` | 通过（93 pytest / 21 vitest / build） |
 | 5 | `./check` | 通过（106 pytest / 21 vitest / build） |
 | Live | 正常上游 + 不可达上游 | 200 envelope；故障 code `source_unavailable`；负缓存后请求 ~0.02s；board 座位 58/58 |
+| R1 | `./check` | 通过（109 pytest / 21 vitest / build） |
+| R2 | `./check` | 通过（109 pytest / 21 vitest / build） |
+| R3 | `./check` | 通过（110 pytest / 21 vitest / build） |
+| R3 live | 正常上游 + 不可达上游 | 正常 200；`minSeats` 候选容量后 board 座位 58/58；故障 code `source_unavailable`；负缓存 ~0.014s |
 
 ## 提交记录
 
@@ -106,6 +110,9 @@
 | 3 | `12081a0` | `fix(upstream): cache failures and bound classroom reads` |
 | 4 | `597d4f3` | `perf(capacity): fetch seats only for candidate rooms` |
 | 5 | 见 `git log` | 本次收尾 |
+| R1 | `c6e8a98` | `fix(capacity): track seat freshness per room` |
+| R2 | `76c1a47` | `fix(upstream): cache per-building timeout failures` |
+| R3 | 见 `git log` | 契约字面量单一来源 |
 
 ---
 
@@ -113,6 +120,8 @@
 
 > 2026-12-04 的独立审查发现座位缓存新鲜度、故障重试和契约别名仍有缺口。以下阶段
 > 用于收尾；状态随每阶段更新。
+>
+> **Round 2 状态：已完成。**
 
 ### R1 — Per-room seat freshness and selective refetch
 
@@ -132,7 +141,7 @@
 
 ### R3 — Single source for contract literals and final verification
 
-- [ ] `contract.py` 复用 `rooms.py` 的 `RoomKind`/`RoomState`/`CourseSource`/`NextKind`。
-- [ ] 契约测试断言别名来自同一对象；重新生成浏览器契约。
-- [ ] 全量 `./check` 与真实上游/故障态抽样。
-- [ ] 更新本计划的验证与提交记录。
+- [x] `contract.py` 复用 `rooms.py` 的 `RoomKind`/`RoomState`/`CourseSource`/`NextKind`。
+- [x] 契约测试断言别名来自同一对象；重新生成浏览器契约。
+- [x] 全量 `./check` 与真实上游/故障态抽样。
+- [x] 更新本计划的验证与提交记录。
