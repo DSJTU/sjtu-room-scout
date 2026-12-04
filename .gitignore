@@ -4,11 +4,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.cache/
 node_modules/
 web/dist/
-web/node_modules/
-.playwright/
-test-results/
 .env
 .DS_Store

@@ -1,7 +1,7 @@
 """The JSON wire contract shared by the API and the generated browser types.
 
 Field names are camelCase because this is the boundary to the browser. The
-definitions are intentionally explicit: scripts/generate_contract.py emits
+definitions are intentionally explicit: ``room_scout.contract_gen`` emits
 ``web/src/contract.ts`` from this module, and tests fail when the checked-in
 generated file is stale.
 """
