@@ -112,7 +112,8 @@
 | 5 | 见 `git log` | 本次收尾 |
 | R1 | `c6e8a98` | `fix(capacity): track seat freshness per room` |
 | R2 | `76c1a47` | `fix(upstream): cache per-building timeout failures` |
-| R3 | 见 `git log` | 契约字面量单一来源 |
+| R3 | `ca651fd` | `fix(contract): reuse domain literals for wire types` |
+| Test | `4422ddc` | `test(upstream): keep timeout cache test timing-independent` |
 
 ---
 
