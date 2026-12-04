@@ -1,6 +1,6 @@
 # Web UI Polish Round 2 Plan
 
-Status: in progress. Scope is `web/` only; the Python API and the generated
+Status: complete. Scope is `web/` only; the Python API and the generated
 contract stay unchanged.
 
 ## Goals
@@ -32,20 +32,20 @@ contract stay unchanged.
 
 ## Acceptance Criteria
 
-- [ ] At 21:20 the board highlights section 14 with `aria-current="time"` and a
+- [x] At 21:20 the board highlights section 14 with `aria-current="time"` and a
       visible "现在 · 第 14 节" action.
-- [ ] At a break (20:30) no column is marked current; at 22:00 no column is
+- [x] At a break (20:30) no column is marked current; at 22:00 no column is
       marked either.
-- [ ] Clicking the current action scrolls the column into view on mobile without
+- [x] Clicking the current action scrolls the column into view on mobile without
       an unexpected page jump.
-- [ ] The current tint does not hide free, class, or closed states.
-- [ ] The board scroll region is focusable, named, and scrollable with the
+- [x] The current tint does not hide free, class, or closed states.
+- [x] The board scroll region is focusable, named, and scrollable with the
       keyboard.
-- [ ] A finished search window shows a stale notice, stops auto-refresh, and can
+- [x] A finished search window shows a stale notice, stops auto-refresh, and can
       be re-centred on now while preserving the saved duration.
-- [ ] Loading and refresh states expose `aria-busy` without collapsing existing
+- [x] Loading and refresh states expose `aria-busy` without collapsing existing
       content.
-- [ ] `./check` passes with tests for current section, break, stale window, and
+- [x] `./check` passes with tests for current section, break, stale window, and
       the board region.
 
 ## Phases
@@ -72,9 +72,9 @@ Verified with `pnpm --dir web typecheck`, `pnpm --dir web test` (41 tests), and
 
 Notes: the scroll card now has `role="region"`, `tabIndex={0}`, an accessible
 name and a mobile hint. It uses stable scrollbar gutters and contained
-horizontal overscroll. The "现在" action calls `scrollIntoView` with
-`block: "nearest"` and `inline: "center"`; jsdom gets a scrollIntoView shim in
-the test setup. Verified with typecheck, 42 tests, and the production build.
+horizontal overscroll. The "现在" action scrolls only the board container with
+`scrollTo`, so the page itself does not shift; jsdom gets a scrollTo shim in the
+test setup. Verified with typecheck, 42 tests, and the production build.
 
 ### Phase 3: Stale search window
 
@@ -92,10 +92,17 @@ the user's saved duration. Verified with typecheck and 45 tests; README updated.
 
 ### Phase 4: Loading and finish
 
-- [ ] Add `aria-busy` and a lightweight initial result skeleton.
-- [ ] Keep board content visible during refresh.
-- [ ] Fix the section-clock title copy and update docs.
-- [ ] Run the full `./check` suite and responsive walkthrough.
+- [x] Add `aria-busy` and a lightweight initial result skeleton.
+- [x] Keep board content visible during refresh.
+- [x] Fix the section-clock title copy and update docs.
+- [x] Run the full `./check` suite and responsive walkthrough.
+
+Notes: the initial find request renders a reduced-motion-aware skeleton and
+announces the loading state; existing results and board content stay mounted
+during refresh with `aria-busy`. The board page now has a focusable scroll
+region, sticky header/room column, and a container-only "现在" scroll action.
+`SectionClock` uses the neutral "节次状态" title. Verified with the full
+`./check` suite, the production build, and 1440/390 light/dark walkthroughs.
 
 ## Verification
 

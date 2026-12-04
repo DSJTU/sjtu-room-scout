@@ -24,6 +24,38 @@ interface ResultProps {
   onOpenBoard: (buildingId: number) => void;
 }
 
+export function CampusResultsSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" role="status" aria-busy="true">
+      <span className="sr-only">正在读取教室占用…</span>
+      <div className="flex items-center justify-between gap-3" aria-hidden="true">
+        <span className="h-6 w-28 animate-pulse rounded bg-line/70 motion-reduce:animate-none" />
+        <span className="h-4 w-24 animate-pulse rounded bg-line/50 motion-reduce:animate-none" />
+      </div>
+      <div
+        className="h-3 w-56 animate-pulse rounded bg-line/40 motion-reduce:animate-none"
+        aria-hidden="true"
+      />
+      <div className="flex flex-col gap-2" aria-hidden="true">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-line/50 py-3.5 md:grid-cols-[minmax(0,1fr)_9.5rem_14rem_5rem]"
+          >
+            <div className="flex flex-col gap-1.5">
+              <span className="h-4 w-28 animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
+              <span className="h-3 w-20 animate-pulse rounded bg-line/40 motion-reduce:animate-none" />
+            </div>
+            <span className="h-4 w-20 animate-pulse rounded bg-line/50 motion-reduce:animate-none" />
+            <span className="h-4 w-28 animate-pulse rounded bg-line/40 motion-reduce:animate-none" />
+            <span className="h-4 w-10 animate-pulse rounded bg-line/50 motion-reduce:animate-none" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CampusResults({
   data,
   timezone,
@@ -53,7 +85,7 @@ export function CampusResults({
   const updated = clockOfTimestamp(data.fetchedAt, timezone);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" aria-busy={refreshing}>
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="m-0 text-lg font-semibold tracking-tight" aria-live="polite">

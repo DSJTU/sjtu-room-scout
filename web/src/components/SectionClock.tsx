@@ -27,7 +27,7 @@ export function SectionClock({
         "items-center gap-1.5 whitespace-nowrap text-xs text-ink-soft",
         className,
       )}
-      title="当前节次"
+      title="节次状态"
     >
       <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
       {sectionLabel(moment)}

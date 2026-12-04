@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CampusAvailability, CampusRoomMatch } from "../types";
-import { CampusResults } from "./CampusResults";
+import { CampusResults, CampusResultsSkeleton } from "./CampusResults";
 
 const room: CampusRoomMatch = {
   id: 450,
@@ -64,6 +64,12 @@ function renderResults(
 }
 
 describe("CampusResults", () => {
+  it("announces the initial loading skeleton", () => {
+    render(<CampusResultsSkeleton />);
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("正在读取教室占用…")).toBeInTheDocument();
+  });
+
   it("groups rooms and opens the building board", () => {
     const props = renderResults(availability());
 

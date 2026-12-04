@@ -5,7 +5,7 @@ import { PageStatus } from "./components/PageStatus";
 import { SectionClock } from "./components/SectionClock";
 import { CampusBoardView } from "./features/CampusBoard";
 import { CampusFilters } from "./features/CampusFilters";
-import { CampusResults } from "./features/CampusResults";
+import { CampusResults, CampusResultsSkeleton } from "./features/CampusResults";
 import {
   availabilityRequest,
   defaultWindow,
@@ -267,7 +267,7 @@ export function App() {
                   </p>
                 )}
                 {availability.isPending ? (
-                  <PageStatus state="loading" message="正在读取教室占用…" />
+                  <CampusResultsSkeleton />
                 ) : availabilityError ? (
                   <PageStatus
                     state="error"
