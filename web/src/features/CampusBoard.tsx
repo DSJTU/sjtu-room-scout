@@ -201,7 +201,7 @@ export function CampusBoardView({
 
           {courseCount > 0 && (
             <details className="rounded-xl border border-line bg-surface px-3 py-2">
-              <summary className="cursor-pointer text-xs text-ink-soft">
+              <summary className="flex min-h-10 cursor-pointer items-center text-xs text-ink-soft">
                 课程明细（{courseCount} 条）
               </summary>
               <div className="mt-2 max-h-[60vh] overflow-auto">

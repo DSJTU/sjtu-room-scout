@@ -344,6 +344,20 @@ it("keeps a board source failure actionable", async () => {
   await waitFor(() => expect(fetchBoard).toHaveBeenCalledTimes(2));
 });
 
+it("opens a building board from a result group", async () => {
+  mockHappyPath();
+  renderPage();
+
+  await screen.findByText("上院100");
+  fireEvent.click(screen.getByRole("button", { name: "整栋课表 →" }));
+  expect(
+    await screen.findByRole("table", { name: /每间教室当天 14 个节次/ }),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(fetchBoard).toHaveBeenCalledWith(126, false, expect.any(AbortSignal)),
+  );
+});
+
 it("shows the full matrix and course detail for one building", async () => {
   mockHappyPath();
   renderPage();

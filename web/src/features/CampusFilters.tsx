@@ -1,5 +1,7 @@
 import { TimeField } from "../components/TimeField";
 import {
+  DAY_END,
+  DAY_START,
   MAX_MARGIN,
   availableDurations,
   endClock,
@@ -56,7 +58,12 @@ export function CampusFilters({
     draft.minSeats !== DEFAULT_PREFERENCES.minSeats,
     draft.requireClassAfter !== DEFAULT_PREFERENCES.requireClassAfter,
   ].filter(Boolean).length;
-  const startInvalid = problem !== null && minutesOfClock(draft.start) === null;
+  const startMinutes = minutesOfClock(draft.start);
+  const startInvalid =
+    problem !== null &&
+    (startMinutes === null ||
+      startMinutes < DAY_START ||
+      startMinutes + draft.minutes > DAY_END);
 
   const changeStart = (start: string) => {
     if (minutesOfClock(start) === null) {
@@ -70,6 +77,7 @@ export function CampusFilters({
     <form
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 md:p-5"
       aria-label="教室筛选"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!problem) onSubmit();
@@ -101,7 +109,7 @@ export function CampusFilters({
 
         {areas.length > 0 ? (
           <details className="mt-2 rounded-lg border border-line/70 bg-canvas/40 px-3 py-2">
-            <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
+            <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
               <span className="font-medium text-ink">教学楼</span>
               <span>{buildingSummary}</span>
               {draft.buildings.length > 0 && (
@@ -111,7 +119,7 @@ export function CampusFilters({
             <div className="mt-3 flex flex-col gap-3">
               {scopeAreas.map((area) => (
                 <div key={area.id} className="flex flex-col gap-1.5">
-                  <span className="text-[0.6875rem] font-medium uppercase tracking-wide text-ink-soft/80">
+                  <span className="text-xs font-medium uppercase tracking-wide text-ink-soft/80">
                     {area.name}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -135,6 +143,9 @@ export function CampusFilters({
                   </div>
                 </div>
               ))}
+              {scopeAreas.length === 0 && (
+                <p className="m-0 text-xs text-ink-soft">所选校区没有教学楼。</p>
+              )}
               {draft.buildings.length > 0 && (
                 <button
                   type="button"
@@ -171,7 +182,10 @@ export function CampusFilters({
           <select
             className="input"
             value={String(draft.minutes)}
-            onChange={(event) => onChange({ ...draft, minutes: Number(event.target.value) })}
+            onChange={(event) => {
+              const minutes = Number(event.target.value);
+              onChange({ ...draft, minutes, preferredMinutes: minutes });
+            }}
           >
             {durations.map((minutes) => (
               <option key={minutes} value={minutes}>
@@ -207,7 +221,7 @@ export function CampusFilters({
       )}
 
       <details className="border-t border-line pt-3">
-        <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-medium text-ink-soft">
+        <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-2 text-xs font-medium text-ink-soft">
           更多筛选
           {advancedCount > 0 && <span className="badge">{advancedCount}</span>}
         </summary>

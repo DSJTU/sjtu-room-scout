@@ -14,6 +14,8 @@ export interface CampusDraft {
   maxOccupancy: number | null;
   roomKind: "any" | "study" | "plain";
   minSeats: number | null;
+  /** The saved preference, which may be longer than the remaining day. */
+  preferredMinutes?: number;
 }
 
 export const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480] as const;
@@ -90,6 +92,7 @@ export function draftFromPreferences(
     buildings: [...preferences.buildings],
     start: window.start,
     minutes: window.minutes,
+    preferredMinutes: preferences.durationMinutes,
     requireClassAfter: preferences.requireClassAfter,
     minFreeAfter: preferences.minFreeAfterMinutes,
     maxOccupancy: preferences.maxOccupancy,
@@ -102,7 +105,7 @@ export function preferencesFromDraft(draft: CampusDraft): Preferences {
   return {
     campuses: [...draft.campuses],
     buildings: [...draft.buildings],
-    durationMinutes: draft.minutes,
+    durationMinutes: draft.preferredMinutes ?? draft.minutes,
     requireClassAfter: draft.requireClassAfter,
     minFreeAfterMinutes: draft.minFreeAfter,
     maxOccupancy: draft.maxOccupancy,

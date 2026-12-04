@@ -61,7 +61,7 @@ describe("CampusResults", () => {
 
     expect(screen.getByRole("heading", { name: "上院" })).toBeInTheDocument();
     expect(screen.getByText("可用至 20:00")).toBeInTheDocument();
-    expect(screen.getByText("可连续 4 小时")).toBeInTheDocument();
+    expect(screen.getByText("之后还有 4 小时")).toBeInTheDocument();
     expect(screen.getByText("20:00 有课")).toBeInTheDocument();
     expect(screen.getByText("高等数学（张三）")).toBeInTheDocument();
     expect(screen.getByText("1 间可用")).toBeInTheDocument();

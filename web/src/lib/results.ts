@@ -51,6 +51,13 @@ export function roomMeta(room: CampusRoomMatch): string {
   return `${room.floor} · ${room.seats === null ? "座位未知" : `${room.seats} 座`}`;
 }
 
+/** `freeMinutes` is the extra time after the requested window, not its length. */
+export function freeAfterLabel(room: CampusRoomMatch): string {
+  return room.freeMinutes > 0
+    ? `之后还有 ${durationLabel(room.freeMinutes)}`
+    : "覆盖整个时间窗";
+}
+
 export function occupancyLabel(room: CampusRoomMatch): string {
   return room.occupancy === null ? "人数未知" : `${room.occupancy} 人`;
 }

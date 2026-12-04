@@ -49,7 +49,11 @@ limiting at a reverse proxy.
   reads have a 20-second budget; availability and board have 45-second budgets.
   An overall timeout returns `source_timeout`; a single building timeout is
   reported in the warning/status fields. Client disconnects cancel the read.
-- A window outside 08:00–22:00 is still answered with a warning.
+- The browser restricts searches to 08:00–22:00 and shortens the default
+  window late in the day; after 22:00 it shows an ended state. The API still
+  answers an out-of-range window with a warning.
+- The browser requests up to 200 rows, groups them by campus and building, and
+  states when the list is truncated. The server's `limit` default remains 40.
 
 ## CLI
 
@@ -129,12 +133,14 @@ pnpm --dir web build
 ```text
 src/room_scout/  sections, rooms, capacity, campus client, query/scout, API, CLI
 tests/           pytest suites for the domain, client, service and API
-web/             React app: find view, full board, filter draft, API client
+web/             React app: compact search, grouped results, full board, API client
 ```
 
 ## Notes
 
-Filter defaults live in the browser's `localStorage`; there are no accounts.
+The last applied filter preferences (everything except the start time) persist
+in the browser's `localStorage`; there are no accounts. `恢复默认` restores the
+built-in filters.
 The server's only persistent state is a local SQLite seat cache, by default
 `~/.cache/sjtu-room-scout/state.db` (or
 `$XDG_CACHE_HOME/sjtu-room-scout/state.db`). Nothing is sent anywhere except

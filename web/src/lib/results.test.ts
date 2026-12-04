@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CampusRoomMatch } from "../types";
 import {
   durationLabel,
+  freeAfterLabel,
   groupRooms,
   nextArrangement,
   occupancyLabel,
@@ -69,6 +70,8 @@ describe("result helpers", () => {
     expect(durationLabel(240)).toBe("4 小时");
     expect(durationLabel(150)).toBe("2 小时 30 分");
     expect(durationLabel(45)).toBe("45 分");
+    expect(freeAfterLabel(room())).toBe("之后还有 4 小时");
+    expect(freeAfterLabel(room({ freeMinutes: 0 }))).toBe("覆盖整个时间窗");
     expect(resultCountLabel({ total: 2, rooms: [room(), room({ id: 2 })] })).toBe("2 间可用");
     expect(resultCountLabel({ total: 298, rooms: [room()] })).toBe("共 298 间，显示前 1 间");
   });

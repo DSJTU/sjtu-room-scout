@@ -10,6 +10,7 @@ import {
   draftProblem,
   endClock,
   fitDuration,
+  preferencesFromDraft,
   isDayEnded,
   selectAllCampuses,
   sameQuery,
@@ -127,6 +128,17 @@ describe("campus draft", () => {
         buildings: Array.from({ length: 13 }, (_, index) => index + 1),
       }),
     ).toMatch(/最多/);
+  });
+
+  it("does not overwrite a saved duration with the late-day clamp", () => {
+    const evening = draftFromPreferences(
+      { ...preferences, durationMinutes: 120 },
+      new Date("2026-12-04T21:40:00+08:00"),
+      "Asia/Shanghai",
+    );
+    expect(evening.minutes).toBe(15);
+    expect(evening.preferredMinutes).toBe(120);
+    expect(preferencesFromDraft(evening).durationMinutes).toBe(120);
   });
 
   it("compares the applied query without caring about reference identity", () => {

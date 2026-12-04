@@ -109,7 +109,7 @@ export function App() {
     persist(next);
   };
   const relax = (patch: { requireClassAfter?: boolean; minFreeAfter?: number }) => {
-    const next = { ...draft, ...patch };
+    const next = { ...applied, ...patch };
     setDraft(next);
     setApplied(next);
     persist(next);

@@ -136,7 +136,7 @@
   }
 
   .badge {
-    @apply inline-flex items-center rounded border border-ink-soft/40 px-1 text-[0.6875rem] leading-5 text-ink-soft;
+    @apply inline-flex items-center rounded border border-ink-soft/40 px-1 text-xs leading-5 text-ink-soft;
   }
 
   .status {
@@ -153,6 +153,10 @@
 
   .status.is-info {
     @apply text-ink-soft;
+  }
+
+  .status.is-empty {
+    @apply border-dashed;
   }
 
   .status-mark {
@@ -238,7 +242,7 @@
     color: hsl(var(--ink-soft));
     font-family:
       ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 400;
   }
 

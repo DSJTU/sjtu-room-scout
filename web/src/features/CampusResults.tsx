@@ -2,7 +2,7 @@ import { PageStatus } from "../components/PageStatus";
 import { friendlySourceError } from "../lib/errors";
 import {
   RESULT_SORT_LABEL,
-  durationLabel,
+  freeAfterLabel,
   groupRooms,
   nextArrangement,
   occupancyLabel,
@@ -52,7 +52,9 @@ export function CampusResults({
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="m-0 text-lg font-semibold tracking-tight">{count}</h2>
+          <h2 className="m-0 text-lg font-semibold tracking-tight" aria-live="polite">
+            {count}
+          </h2>
           <span className="text-xs tabular-nums text-ink-soft">
             {data.window.start}–{data.window.end}
             {data.week ? ` · 第 ${data.week} 教学周` : " · 教学周未知"}
@@ -128,7 +130,7 @@ export function CampusResults({
                 <span className="flex-1" />
                 <button
                   type="button"
-                  className="text-xs font-medium text-ink-soft transition-colors hover:text-ink"
+                  className="inline-flex min-h-10 items-center text-xs font-medium text-ink-soft transition-colors hover:text-ink"
                   onClick={() => onOpenBoard(group.buildingId)}
                 >
                   整栋课表 →
@@ -153,7 +155,7 @@ export function CampusResults({
                           可用至 {room.freeUntil}
                         </span>
                         <span className="block text-xs text-ink-soft">
-                          可连续 {durationLabel(room.freeMinutes)}
+                          {freeAfterLabel(room)}
                         </span>
                       </div>
                       <div className="min-w-0 text-xs">

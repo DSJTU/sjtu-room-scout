@@ -1,6 +1,6 @@
 # Web UI Redesign Plan
 
-Status: in progress. Scope is `web/` only; the Python API and the generated
+Status: complete. Scope is `web/` only; the Python API and the generated
 contract stay unchanged.
 
 ## Goals
@@ -33,20 +33,20 @@ contract stay unchanged.
 
 ## Acceptance Criteria
 
-- [ ] Default search after 20:50 ends by 22:00; after 22:00 a clear ended state
+- [x] Default search after 20:50 ends by 22:00; after 22:00 a clear ended state
       replaces an invalid request.
-- [ ] At 390x844 the default search panel is roughly half its previous height
+- [x] At 390x844 the default search panel is roughly half its previous height
       and the result heading or first group is visible in the first screen.
-- [ ] Results are grouped by campus and building; each row shows free-until and
+- [x] Results are grouped by campus and building; each row shows free-until and
       the next arrangement exactly once.
-- [ ] A 298-match query shows up to 200 rows with explicit truncation copy.
-- [ ] Source failure, empty result, missing-course-data, and truncation states
+- [x] A 298-match query shows up to 200 rows with explicit truncation copy.
+- [x] Source failure, empty result, missing-course-data, and truncation states
       are visually distinct and actionable.
-- [ ] The board table scrolls inside its card on mobile and keeps the header and
+- [x] The board table scrolls inside its card on mobile and keeps the header and
       room column readable.
-- [ ] Interactive targets meet 36px desktop / 44px touch guidance, and keyboard
+- [x] Interactive targets meet 36px desktop / 44px touch guidance, and keyboard
       focus is visible.
-- [ ] `./check` passes with updated frontend tests and a production build.
+- [x] `./check` passes with updated frontend tests and a production build.
 
 ## Phases
 
@@ -106,9 +106,17 @@ button says `刷新人数/座位`, and source failures expose a retry. Verified 
 
 ### Phase 5: Polish and documentation
 
-- [ ] Contrast, focus, target sizes, reduced motion, and dead-code cleanup.
-- [ ] Update README for the UI behavior changes.
-- [ ] Run the full `./check` suite and a production-build walkthrough.
+- [x] Contrast, focus, target sizes, reduced motion, and dead-code cleanup.
+- [x] Update README for the UI behavior changes.
+- [x] Run the full `./check` suite and a production-build walkthrough.
+
+Notes: the final UI keeps one section-clock instance in the page context line,
+uses 12px as the smallest content size, and gives summaries/links a larger hit
+area. The results row now distinguishes `freeMinutes` correctly: it is the extra
+time after the requested window, not the window length. The saved duration is
+preserved when the late-day clamp shortens a search. `./check` passed with 110
+Python tests, 39 frontend tests, the contract check, and the production build.
+README and this plan were updated; no API or contract changes were made.
 
 ## Verification
 
@@ -122,3 +130,7 @@ typecheck, web tests, and the production build.
   known and lower occupancy, then longer free windows. The UI explains this
   rather than changing it.
 - Live upstream data varies; assertions use fixtures, not live room counts.
+- `freeMinutes` is the extra free time after the requested window. The UI says
+  `之后还有 …` or `覆盖整个时间窗`; it is not the window length.
+- The section clock is kept as a single page-context status, per the run
+  instruction.
