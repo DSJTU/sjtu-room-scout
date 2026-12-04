@@ -131,8 +131,45 @@ async def test_min_seats_fetches_capacity_and_excludes_unknown_rooms():
     )
     assert [room["name"] for room in payload["rooms"]] == ["上院100"]
     assert payload["rooms"][0]["seats"] == 301
-    assert payload["buildings"][0]["capacityKnown"] == 4
+    assert payload["buildings"][0]["capacityKnown"] == 3
     assert payload["warnings"] == []
+
+
+async def test_min_seats_reads_only_candidate_rooms():
+    calls = {"detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            calls["detail"] += 1
+        return respond(request)
+
+    payload = await scout(handler).availability(
+        query(
+            campuses="3",
+            requireClassAfter="0",
+            minFreeAfter="0",
+            minSeats="100",
+        )
+    )
+    assert calls["detail"] == 3
+    assert payload["total"] == 0
+    assert payload["buildings"][0]["capacityKnown"] == 3
+
+
+async def test_unknown_candidate_capacity_is_reported_and_excluded():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            return httpx.Response(500, json={"code": 500})
+        return respond(request)
+
+    payload = await scout(handler).availability(
+        query(campuses="3", start="10:00", minutes="60", minSeats="100")
+    )
+    assert payload["total"] == 0
+    assert payload["rooms"] == []
+    assert any(
+        "座位数暂时读不到" in warning and "上院" in warning for warning in payload["warnings"]
+    )
 
 
 async def test_room_kind_selects_the_registered_or_plain_catalogue():

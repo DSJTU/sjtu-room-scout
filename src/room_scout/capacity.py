@@ -109,9 +109,26 @@ def merge(
     fetched: dict[int, RoomCapacity],
     room_ids: tuple[int, ...],
     fetched_at: str,
+    *,
+    partial: bool = False,
 ) -> BuildingCapacity:
-    """Combine a partial read with what is already known and drop stale rooms."""
+    """Combine a read with what is already known.
+
+    A full read drops rooms that left the tree and reports completeness for the
+    building. A partial read only adds the requested rooms and keeps every
+    previously known seat, so a candidate-only lookup cannot evict the cache.
+    """
     wanted = set(room_ids)
+    if partial:
+        rooms = dict(previous.rooms) if previous is not None else {}
+        rooms.update({room_id: room for room_id, room in fetched.items() if room_id in wanted})
+        return BuildingCapacity(
+            fetched_at=fetched_at,
+            complete=(
+                previous.complete if previous is not None and wanted <= set(rooms) else False
+            ),
+            rooms=rooms,
+        )
     rooms = {
         room_id: room
         for room_id, room in (previous.rooms if previous else {}).items()

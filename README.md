@@ -41,7 +41,9 @@ read-only API plus a browser app and a CLI.
   sometimes missing; it is never replaced with zero. A room with unknown
   occupancy is excluded when an occupancy cap is set. Seats come from a
   separate per-room endpoint and are cached for 30 days; a room with unknown
-  seats is excluded when a seat minimum is set.
+  seats is excluded when a seat minimum is set. Only rooms that pass the other
+  filters are looked up, and a candidate-only read merges into the building
+  cache without evicting seats already known.
 - **A source gap is not availability.** Buildings without course rows are never
   offered as "free"; they are reported instead.
 - **Source failure is not an empty result.** The API returns an `error` field
@@ -91,8 +93,8 @@ Application warnings for upstream failures go through Python logging under the
 `room_scout.*` logger names; uvicorn access logs remain separate.
 
 The first search may take a few seconds while the server reads the selected
-buildings. A search with a seat minimum may take longer because seats are read
-room by room; the result is cached.
+buildings. A search with a seat minimum may take longer because only the candidate rooms
+are read room by room; the result is cached.
 
 ## CLI
 

@@ -35,7 +35,7 @@ from room_scout.query import (
     NotFoundError,
     RequestError,
 )
-from room_scout.rooms import Query, match_rooms
+from room_scout.rooms import Query, match_rooms, with_capacity
 from room_scout.search import fetch_days, select_buildings
 from room_scout.sections import (
     DAY_END_MINUTES,
@@ -48,6 +48,18 @@ BOARD_BUDGET_SECONDS = 45.0
 TIMEOUT_MESSAGE = "教室数据读取超时。"
 
 logger = logging.getLogger(__name__)
+
+
+def _domain_query(query: AvailabilityQuery, *, min_seats: int | None) -> Query:
+    return Query(
+        start=query.start,
+        end=query.end,
+        min_free_after=query.min_free_after,
+        require_class_after=query.require_class_after,
+        max_occupancy=query.max_occupancy,
+        kind=query.room_kind,
+        min_seats=min_seats,
+    )
 
 
 def _availability_error(
@@ -163,7 +175,6 @@ class Scout:
                     weekday=today.isoweekday(),
                     week=week,
                     fetched_at=fetched_at,
-                    include_capacity=query.min_seats is not None,
                 )
         except TimeoutError:
             logger.warning("availability timed out buildings=%d", len(selected))
@@ -174,6 +185,26 @@ class Scout:
                 error=TIMEOUT_MESSAGE,
                 code=SOURCE_TIMEOUT,
             )
+        if query.min_seats is not None:
+            pre_query = _domain_query(query, min_seats=None)
+            candidates, _ = match_rooms(days, pre_query)
+            missing: dict[int, list[int]] = {}
+            for match in candidates:
+                if match.room.seats is None:
+                    missing.setdefault(match.building.id, []).append(match.room.id)
+            day_index = {day.id: index for index, day in enumerate(days)}
+            for building in selected:
+                room_ids = missing.get(building.id)
+                if not room_ids:
+                    continue
+                try:
+                    capacity = await self.client.capacity(building, tuple(room_ids), partial=True)
+                except CampusUnavailable as exc:
+                    logger.warning("capacity unavailable building=%s: %s", building.id, exc)
+                    continue
+                index = day_index.get(building.id)
+                if index is not None:
+                    days[index] = with_capacity(days[index], capacity)
         warnings: list[str] = []
         if query.start < DAY_START_MINUTES:
             warnings.append("时间窗从 08:00 之前开始；校方节次数据从 08:00 开始，结果仅供参考。")
@@ -196,26 +227,16 @@ class Scout:
                 {names[code]: message for code, message in sorted(failures.items())},
             )
         if query.min_seats is not None and days:
-            missing_capacity = [day.name for day in days if day.capacity_fetched_at is None]
-            if missing_capacity:
-                warnings.append(
-                    "座位数暂时读不到，已从座位筛选排除：" + "、".join(missing_capacity) + "。"
-                )
+            pre_matches, _ = match_rooms(days, _domain_query(query, min_seats=None))
+            unknown = sorted(
+                {match.building.name for match in pre_matches if match.room.seats is None}
+            )
+            if unknown:
+                warnings.append("座位数暂时读不到，已从座位筛选排除：" + "、".join(unknown) + "。")
         error: str | None = None
         if not days:
             error = next(iter(failures.values()), "教学楼来源不可用。")
-        matches, total = match_rooms(
-            days,
-            Query(
-                start=query.start,
-                end=query.end,
-                min_free_after=query.min_free_after,
-                require_class_after=query.require_class_after,
-                max_occupancy=query.max_occupancy,
-                kind=query.room_kind,
-                min_seats=query.min_seats,
-            ),
-        )
+        matches, total = match_rooms(days, _domain_query(query, min_seats=query.min_seats))
         statuses: list[CampusBuildingStatus] = [building_status(day) for day in days]
         statuses.extend(
             failed_building_status(

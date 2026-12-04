@@ -248,3 +248,30 @@ async def test_fetch_days_bounds_a_slow_building():
     )
     assert days == []
     assert "读取超时" in failures[126]
+
+
+async def test_partial_capacity_preserves_known_rooms_and_fetches_missing():
+    calls = {"detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            calls["detail"] += 1
+        return respond(request)
+
+    client = upstream_client(handler)
+    first = await client.capacity(SHANGHAI, (450,), partial=True)
+    assert set(first.rooms) == {450}
+    assert first.complete is False
+
+    second = await client.capacity(SHANGHAI, (451,), partial=True)
+    assert set(second.rooms) == {450, 451}
+    assert second.complete is False
+    assert calls["detail"] == 2
+
+    third = await client.capacity(SHANGHAI, (450, 451), partial=True)
+    assert calls["detail"] == 2
+
+    full = await client.capacity(SHANGHAI, (450, 451, 452, 453), refresh=True)
+    assert full.complete is True
+    assert calls["detail"] == 6
+    assert third.rooms[450].seats == 301

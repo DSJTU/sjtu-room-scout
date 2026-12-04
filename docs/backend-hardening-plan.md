@@ -65,10 +65,10 @@
 
 ### Phase 4 — Capacity only for candidates
 
-- [ ] 容量合并支持 partial 写入，不裁掉其他房间的已知座位。
-- [ ] `minSeats` 先做非座位匹配，只为候选教室拉取详情。
-- [ ] 测试断言详情请求数与候选数一致。
-- [ ] 更新 README 的容量行为说明。
+- [x] 容量合并支持 partial 写入，不裁掉其他房间的已知座位。
+- [x] `minSeats` 先做非座位匹配，只为候选教室拉取详情。
+- [x] 测试断言详情请求数与候选数一致。
+- [x] 更新 README 的容量行为说明。
 
 验收：`minSeats` 不因整栋楼详情而变慢；已有缓存不丢失；`./check` 通过。
 
@@ -90,7 +90,7 @@
 | 1 | `./check` | 通过（82 pytest / 21 vitest / build） |
 | 2 | `./check` | 通过（83 pytest / 21 vitest / build） |
 | 3 | `./check` | 通过（89 pytest / 21 vitest / build） |
-| 4 | 待填 | 待填 |
+| 4 | `./check` | 通过（93 pytest / 21 vitest / build） |
 | 5 | 待填 | 待填 |
 
 ## 提交记录

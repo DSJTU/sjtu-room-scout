@@ -107,6 +107,30 @@ def test_merge_keeps_known_values_and_reports_completeness():
     assert pruned.complete is True
 
 
+def test_partial_merge_keeps_previous_seats_and_does_not_claim_completeness():
+    previous = BuildingCapacity(
+        fetched_at=NOW.isoformat(),
+        complete=True,
+        rooms={450: RoomCapacity(301), 451: RoomCapacity(62)},
+    )
+    merged = merge(
+        previous,
+        {452: RoomCapacity(40)},
+        (452,),
+        NOW.isoformat(),
+        partial=True,
+    )
+    assert set(merged.rooms) == {450, 451, 452}
+    assert merged.complete is True
+
+    first = merge(None, {452: RoomCapacity(40)}, (452,), NOW.isoformat(), partial=True)
+    assert first.complete is False
+    assert set(first.rooms) == {452}
+    growing = merge(first, {451: RoomCapacity(62)}, (451,), NOW.isoformat(), partial=True)
+    assert set(growing.rooms) == {451, 452}
+    assert growing.complete is False
+
+
 def test_with_capacity_attaches_seats_without_touching_courses():
     day = BuildingDay(
         id=126,
