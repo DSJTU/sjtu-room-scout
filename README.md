@@ -138,7 +138,8 @@ payload, run `uv run python -m room_scout.contract_gen`; `./check` (or
 
 On Windows use `.\check.ps1` from PowerShell or `check.cmd` from `cmd.exe`.
 All entry points run Ruff (lint and formatting), mypy, pytest, the contract
-check, and the web typecheck, tests and production build. Individual commands:
+check, and the web typecheck, tests and production build. CI runs the same check
+on Ubuntu and Windows. Individual commands:
 
 ```bash
 uv run ruff check .

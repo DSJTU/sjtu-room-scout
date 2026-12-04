@@ -1,0 +1,66 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Install web dependencies
+        run: pnpm --dir web install --frozen-lockfile
+
+      - name: Check (Unix)
+        if: runner.os != 'Windows'
+        run: ./check
+
+      - name: Check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./check.ps1
+
+      - name: Windows smoke
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          uv run python -c "from zoneinfo import ZoneInfo; ZoneInfo('Asia/Shanghai')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $cache = uv run python -c "from room_scout.store import default_state_path; print(default_state_path())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cache = ($cache | Out-String).Trim()
+          if ($cache -notmatch 'AppData\\Local') {
+            throw "unexpected default cache path: $cache"
+          }
+
+          uv run room-scout sections
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

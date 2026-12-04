@@ -74,9 +74,15 @@ non-zero native command. `check.cmd` invokes Windows PowerShell with
 
 ### Phase 3: Windows CI
 
-- [ ] Add Ubuntu/Windows GitHub Actions matrix.
-- [ ] Run frozen dependency installation, `check.ps1`, and Windows smoke checks.
+- [x] Add Ubuntu/Windows GitHub Actions matrix.
+- [x] Run frozen dependency installation, `check.ps1`, and Windows smoke checks.
 - [ ] Document CI results and any follow-up.
+
+Notes: `.github/workflows/check.yml` runs Ubuntu and Windows, installs frozen
+Python and pnpm dependencies, runs `./check` or `./check.ps1`, and adds a Windows
+smoke for `tzdata`, the default cache path, and the `sections` command. The
+workflow has not been executed in this environment because it requires a push
+or pull request.
 
 ### Phase 4: Windows smoke and finish
 
