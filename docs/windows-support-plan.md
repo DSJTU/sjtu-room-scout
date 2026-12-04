@@ -75,7 +75,7 @@ non-zero native command. `check.cmd` invokes Windows PowerShell with
 ### Phase 3: Windows CI
 
 - [x] Add Ubuntu/Windows GitHub Actions matrix.
-- [x] Run frozen dependency installation, `check.ps1`, and Windows smoke checks.
+- [ ] Run frozen dependency installation, `check.ps1`, and Windows smoke checks.
 - [ ] Document CI results and any follow-up.
 
 Notes: `.github/workflows/check.yml` runs Ubuntu and Windows, installs frozen
