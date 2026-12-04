@@ -42,6 +42,21 @@ export function clockMinutes(now: Date, timeZone?: string): number {
   return Number(values.hour) * 60 + Number(values.minute);
 }
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Format a server date (YYYY-MM-DD) as a compact campus-local label. */
+export function campusDateLabel(value: string | null | undefined, timeZone?: string): string {
+  const match = DATE_ONLY.exec(value ?? "");
+  if (!match) return "";
+  const [, year = "", month = "", day = ""] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 4));
+  const weekday = new Intl.DateTimeFormat("zh-CN", {
+    timeZone,
+    weekday: "short",
+  }).format(date);
+  return `${Number(month)}月${Number(day)}日 · ${weekday}`;
+}
+
 /** Format a server timestamp (ISO, offset-aware) as HH:mm in the campus zone. */
 export function clockOfTimestamp(value: string | Date | null | undefined, timeZone?: string): string {
   if (!value) return "—";

@@ -20,7 +20,7 @@ function useNow(intervalMs: number): Date {
 export function SectionClock({
   sections,
   timezone,
-  className = "hidden lg:inline-flex",
+  className = "inline-flex",
 }: {
   sections?: SectionSlot[];
   timezone?: string;
@@ -32,7 +32,10 @@ export function SectionClock({
   if (!moment) return null;
   return (
     <span
-      className={cn("items-center gap-1.5 text-xs text-ink-soft", className)}
+      className={cn(
+        "items-center gap-1.5 whitespace-nowrap text-xs text-ink-soft",
+        className,
+      )}
       title="当前节次"
     >
       <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />

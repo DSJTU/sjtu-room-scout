@@ -5,15 +5,18 @@
 :root {
   color-scheme: light;
 
-  --canvas: 42 26% 97.5%;
+  --canvas: 40 20% 97%;
   --surface: 0 0% 100%;
-  --ink: 220 18% 11%;
-  --ink-soft: 220 9% 40%;
-  --line: 220 12% 86%;
+  --ink: 220 16% 12%;
+  --ink-soft: 220 8% 42%;
+  --line: 40 10% 86%;
   --accent: 353 72% 42%;
   --accent-fg: 0 0% 100%;
-  --warn: 30 85% 34%;
-  --danger: 0 70% 44%;
+  --free: 152 32% 38%;
+  --free-soft: 152 32% 92%;
+  --warn: 32 80% 32%;
+  --danger: 0 65% 42%;
+  --header-h: 3.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -27,6 +30,8 @@
     --line: 220 10% 23%;
     --accent: 353 72% 64%;
     --accent-fg: 220 20% 8%;
+    --free: 150 30% 58%;
+    --free-soft: 152 25% 18%;
     --warn: 36 90% 64%;
     --danger: 0 78% 66%;
   }
@@ -88,7 +93,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid hsl(var(--accent) / 0.55);
+    outline: 2px solid hsl(var(--accent) / 0.6);
     outline-offset: 2px;
   }
 }
@@ -99,13 +104,13 @@
   }
 
   .input {
-    @apply h-9 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors;
+    @apply h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors md:h-10;
     @apply placeholder:text-ink-soft/60 hover:border-ink-soft/50 focus:border-accent focus:ring-2 focus:ring-accent/20;
     @apply disabled:opacity-50;
   }
 
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm font-medium transition-colors;
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-medium transition-colors md:min-h-9;
     @apply disabled:pointer-events-none disabled:opacity-50;
   }
 
@@ -117,8 +122,12 @@
     @apply border border-line bg-surface text-ink hover:border-ink-soft/60;
   }
 
+  .btn-ghost {
+    @apply px-2 text-xs font-medium text-ink-soft hover:text-ink;
+  }
+
   .chip {
-    @apply inline-flex min-h-7 items-center rounded-md border border-line px-2.5 text-xs text-ink-soft transition-colors;
+    @apply inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-2.5 text-xs text-ink-soft transition-colors md:min-h-8;
     @apply hover:border-ink-soft/60 hover:text-ink;
   }
 
@@ -131,15 +140,23 @@
   }
 
   .status {
-    @apply flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink-soft;
+    @apply flex items-start gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm text-ink-soft;
   }
 
   .status.is-error {
-    @apply border-danger/30 text-danger;
+    @apply border-danger/30 bg-danger/5 text-danger;
   }
 
   .status.is-warning {
-    @apply border-warn/30 text-warn;
+    @apply border-warn/30 bg-warn/5 text-warn;
+  }
+
+  .status.is-info {
+    @apply text-ink-soft;
+  }
+
+  .status-mark {
+    @apply mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-current text-[0.625rem] font-semibold;
   }
 
   .room-row {

@@ -1,28 +1,42 @@
 import { cn } from "../lib/cn";
 
+export type StatusState = "loading" | "error" | "warning" | "empty" | "info";
+
+export interface StatusAction {
+  label: string;
+  onClick: () => void;
+}
+
 export function PageStatus({
   state,
   message,
+  detail,
+  action,
 }: {
-  state: "loading" | "error" | "empty";
+  state: StatusState;
   message: string;
+  detail?: string | null;
+  action?: StatusAction;
 }) {
+  const role = state === "error" ? "alert" : "status";
   return (
-    <div
-      className={cn("status", state === "error" && "is-error")}
-      role={state === "error" ? "alert" : "status"}
-    >
+    <div className={cn("status", `is-${state}`)} role={role}>
       {state === "loading" ? (
-        <span className="spinner mt-1" aria-hidden="true" />
+        <span className="spinner mt-0.5" aria-hidden="true" />
       ) : (
-        <span
-          className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-current text-[0.625rem] font-semibold"
-          aria-hidden="true"
-        >
-          {state === "error" ? "!" : "·"}
+        <span className="status-mark" aria-hidden="true">
+          {state === "error" ? "!" : state === "warning" ? "!" : "·"}
         </span>
       )}
-      <span>{message}</span>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-sm">{message}</p>
+        {detail && <p className="m-0 mt-0.5 text-xs text-ink-soft">{detail}</p>}
+      </div>
+      {action && (
+        <button type="button" className="btn btn-secondary shrink-0" onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

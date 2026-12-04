@@ -12,6 +12,8 @@ export default {
         line: "hsl(var(--line) / <alpha-value>)",
         accent: "hsl(var(--accent) / <alpha-value>)",
         "accent-fg": "hsl(var(--accent-fg) / <alpha-value>)",
+        free: "hsl(var(--free) / <alpha-value>)",
+        "free-soft": "hsl(var(--free-soft) / <alpha-value>)",
         warn: "hsl(var(--warn) / <alpha-value>)",
         danger: "hsl(var(--danger) / <alpha-value>)",
       },
@@ -28,7 +30,7 @@ export default {
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       maxWidth: {
-        page: "78rem",
+        page: "72rem",
       },
     },
   },

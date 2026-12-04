@@ -305,7 +305,7 @@ it("shows the full matrix and course detail for one building", async () => {
   renderPage();
 
   await screen.findByText("上院100");
-  fireEvent.click(screen.getByRole("tab", { name: "完整课表" }));
+  fireEvent.click(screen.getByRole("button", { name: "完整课表" }));
   expect(
     await screen.findByRole("table", { name: /每间教室当天 14 个节次/ }),
   ).toBeInTheDocument();

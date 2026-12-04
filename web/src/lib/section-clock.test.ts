@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  campusDateLabel,
   clockMinutes,
   clockOfTimestamp,
   formatClock,
@@ -69,5 +70,11 @@ describe("section clock", () => {
     expect(clockOfTimestamp("2026-12-04T08:07:00Z", "Asia/Shanghai")).toBe("16:07");
     expect(clockOfTimestamp(null)).toBe("—");
     expect(clockOfTimestamp("not a timestamp")).toBe("—");
+  });
+
+  it("formats the campus date and weekday", () => {
+    expect(campusDateLabel("2026-12-04", "Asia/Shanghai")).toBe("12月4日 · 周五");
+    expect(campusDateLabel("not-a-date", "Asia/Shanghai")).toBe("");
+    expect(campusDateLabel(null)).toBe("");
   });
 });

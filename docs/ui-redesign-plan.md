@@ -52,9 +52,14 @@ contract stay unchanged.
 
 ### Phase 1: Foundations and shell
 
-- [ ] Design tokens, compact masthead, context line, and status component.
-- [ ] Remove the duplicate section-clock render while keeping one instance.
-- [ ] Update shell tests and verify typecheck/test/build.
+- [x] Design tokens, compact masthead, context line, and status component.
+- [x] Remove the duplicate section-clock render while keeping one instance.
+- [x] Update shell tests and verify typecheck/test/build.
+
+Notes: the single section-clock lives in the page context line. `PageStatus`
+now supports warning/info states and an optional retry action. Verified with
+`pnpm --dir web typecheck`, `pnpm --dir web test` (22 tests), and
+`pnpm --dir web build` on 2026-12-04.
 
 ### Phase 2: Search panel and safe defaults
 

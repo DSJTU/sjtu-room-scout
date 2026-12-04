@@ -14,6 +14,7 @@ import {
   sameQuery,
   type CampusDraft,
 } from "./lib/draft";
+import { campusDateLabel } from "./lib/section-clock";
 import { cn } from "./lib/cn";
 import { loadPreferences, savePreferences, type Preferences } from "./preferences";
 
@@ -121,36 +122,32 @@ export function App() {
       ? refreshBoard.error.message
       : null;
   const boardLoading = board.isPending || refreshBoard.isPending;
+  const dateLabel = campusDateLabel(clock.data?.date, timezone);
+  const weekLabel = clock.data?.week ? `第 ${clock.data.week} 教学周` : "教学周未知";
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-page items-center gap-3 px-4 md:px-6">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
-              className="grid size-7 place-items-center rounded-md bg-ink text-sm font-bold text-canvas"
+              className="grid size-8 shrink-0 place-items-center rounded-lg bg-ink text-sm font-bold text-canvas"
               aria-hidden="true"
             >
               教
             </span>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold tracking-tight">教室侦察</div>
-              <div className="text-[0.625rem] uppercase tracking-wider text-ink-soft">
-                SJTU Room Scout
-              </div>
-            </div>
+            <span className="truncate text-sm font-semibold tracking-tight">教室侦察</span>
           </div>
-          <SectionClock sections={clock.data?.sections} timezone={timezone} />
           <span className="flex-1" />
-          <div role="tablist" aria-label="视图" className="flex rounded-md border border-line p-0.5">
+          <nav
+            aria-label="视图"
+            className="flex shrink-0 rounded-lg border border-line bg-surface p-0.5"
+          >
             <button
               type="button"
-              role="tab"
-              id="tab-find"
-              aria-selected={view === "find"}
-              aria-controls="view-find"
+              aria-current={view === "find" ? "page" : undefined}
               className={cn(
-                "h-7 rounded px-2.5 text-xs font-medium transition-colors",
+                "flex min-h-11 items-center justify-center rounded-md px-3 text-xs font-medium transition-colors md:min-h-9",
                 view === "find" ? "bg-ink text-canvas" : "text-ink-soft hover:text-ink",
               )}
               onClick={() => setView("find")}
@@ -159,46 +156,43 @@ export function App() {
             </button>
             <button
               type="button"
-              role="tab"
-              id="tab-board"
-              aria-selected={view === "board"}
-              aria-controls="view-board"
+              aria-current={view === "board" ? "page" : undefined}
               className={cn(
-                "h-7 rounded px-2.5 text-xs font-medium transition-colors",
+                "flex min-h-11 items-center justify-center rounded-md px-3 text-xs font-medium transition-colors md:min-h-9",
                 view === "board" ? "bg-ink text-canvas" : "text-ink-soft hover:text-ink",
               )}
               onClick={() => setView("board")}
             >
               完整课表
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-5 px-4 py-6 md:px-6 md:py-8">
-        <section>
-          <h1 className="m-0 text-2xl font-semibold tracking-tight md:text-3xl">
-            {view === "find" ? "现在，哪间教室空着？" : "一栋楼，今天的全部课表。"}
-          </h1>
-          <p className="m-0 mt-1.5 max-w-2xl text-sm text-ink-soft">
-            {view === "find"
-              ? "按时间窗和偏好查找今天的空教室。数据来自教学楼信息发布系统，只覆盖当天。"
-              : "查看每间教室今天 14 个节次的占用、人数和座位，确认一整天而不是一个时间窗。"}
+        <section className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="m-0 text-2xl font-semibold tracking-tight">
+              {view === "find" ? "找空教室" : "教学楼课表"}
+            </h1>
+            {dateLabel && (
+              <span className="text-xs text-ink-soft">
+                {dateLabel} · {weekLabel}
+              </span>
+            )}
+          </div>
+          <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+            <span>
+              {view === "find"
+                ? "按时间窗查找今天的空教室。"
+                : "查看每间教室今天的 14 个节次。"}
+            </span>
+            <SectionClock sections={clock.data?.sections} timezone={timezone} />
           </p>
-          <SectionClock
-            sections={clock.data?.sections}
-            timezone={timezone}
-            className="mt-2 inline-flex lg:hidden"
-          />
         </section>
 
         {view === "find" ? (
-          <section
-            role="tabpanel"
-            id="view-find"
-            aria-labelledby="tab-find"
-            className="flex flex-col gap-4"
-          >
+          <section aria-label="教室搜索" className="flex flex-col gap-4">
             <CampusFilters
               draft={draft}
               directory={directory.data}
@@ -235,7 +229,7 @@ export function App() {
             ) : null}
           </section>
         ) : (
-          <section role="tabpanel" id="view-board" aria-labelledby="tab-board">
+          <section aria-label="教学楼课表">
             {directory.isPending ? (
               <PageStatus state="loading" message="正在读取教学楼目录…" />
             ) : buildings.length === 0 ? (
@@ -263,9 +257,8 @@ export function App() {
           </section>
         )}
 
-        <footer className="mt-auto border-t border-line pt-4 text-[0.6875rem] leading-relaxed text-ink-soft">
-          数据来自 ids.sjtu.edu.cn，只覆盖当天；“空闲”不代表可以预约，也不包含临时锁门、考试、保洁或活动。
-          偏好保存在本机浏览器，服务器不保存用户数据。请勿频繁请求校方接口。
+        <footer className="mt-auto border-t border-line pt-4 text-xs leading-relaxed text-ink-soft">
+          数据来自 ids.sjtu.edu.cn，仅覆盖当天；空闲不代表可以预约。偏好仅保存在本机浏览器。
         </footer>
       </main>
     </div>
