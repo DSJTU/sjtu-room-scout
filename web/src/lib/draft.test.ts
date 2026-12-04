@@ -5,9 +5,12 @@ import { DEFAULT_PREFERENCES } from "../preferences";
 import {
   availabilityRequest,
   defaultStart,
+  defaultWindow,
   draftFromPreferences,
   draftProblem,
   endClock,
+  fitDuration,
+  isDayEnded,
   selectAllCampuses,
   sameQuery,
   toggleCampus,
@@ -44,12 +47,35 @@ const draft = draftFromPreferences(
 );
 
 describe("campus draft", () => {
-  it("starts now, rounded up, and never runs past midnight", () => {
+  it("starts now, rounded up, and never runs past the published day", () => {
     expect(defaultStart(new Date("2026-12-04T13:07:00+08:00"), 120)).toBe("13:10");
     expect(defaultStart(new Date("2026-12-04T13:10:00+08:00"), 120)).toBe("13:10");
     expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 120)).toBe("22:00");
-    expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 480)).toBe("16:00");
+    expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 480)).toBe("22:00");
     expect(defaultStart(new Date("2026-12-04T05:30:00Z"), 120, "Asia/Shanghai")).toBe("13:30");
+  });
+
+  it("shortens a late-day window to a real remaining duration", () => {
+    expect(
+      defaultWindow(new Date("2026-12-04T20:50:00+08:00"), 120, "Asia/Shanghai"),
+    ).toEqual({ start: "20:50", minutes: 60, ended: false });
+    expect(
+      defaultWindow(new Date("2026-12-04T21:40:00+08:00"), 120, "Asia/Shanghai"),
+    ).toEqual({ start: "21:40", minutes: 15, ended: false });
+    expect(
+      defaultWindow(new Date("2026-12-04T21:50:00+08:00"), 120, "Asia/Shanghai"),
+    ).toEqual({ start: "22:00", minutes: 15, ended: true });
+    expect(
+      defaultWindow(new Date("2026-12-04T07:30:00+08:00"), 120, "Asia/Shanghai"),
+    ).toEqual({ start: "08:00", minutes: 120, ended: false });
+    expect(isDayEnded(new Date("2026-12-04T21:50:00+08:00"), "Asia/Shanghai")).toBe(true);
+    expect(isDayEnded(new Date("2026-12-04T21:40:00+08:00"), "Asia/Shanghai")).toBe(false);
+  });
+
+  it("fits a duration to the remaining day after a start-time edit", () => {
+    expect(fitDuration("20:50", 120)).toBe(60);
+    expect(fitDuration("21:40", 120)).toBe(15);
+    expect(fitDuration("16:00", 120)).toBe(120);
   });
 
   it("derives the query from saved preferences", () => {
@@ -87,7 +113,8 @@ describe("campus draft", () => {
   it("rejects unusable windows before a request is made", () => {
     expect(draftProblem(draft)).toBeNull();
     expect(draftProblem({ ...draft, start: "25:00" })).toMatch(/HH:mm/);
-    expect(draftProblem({ ...draft, start: "23:00" })).toMatch(/午夜/);
+    expect(draftProblem({ ...draft, start: "23:00" })).toMatch(/08:00/);
+    expect(draftProblem({ ...draft, start: "21:50" })).toMatch(/08:00/);
     expect(draftProblem({ ...draft, minFreeAfter: 300 })).toMatch(/余量/);
     expect(draftProblem({ ...draft, maxOccupancy: -1 })).toMatch(/人数/);
     expect(draftProblem({ ...draft, maxOccupancy: 501 })).toMatch(/人数/);
@@ -118,7 +145,7 @@ describe("campus draft", () => {
       requireClassAfter: true,
       minFreeAfter: 20,
       roomKind: "any",
-      limit: 40,
+      limit: 200,
     });
     request.buildings.push(127);
     expect(draft.buildings).toEqual([]);

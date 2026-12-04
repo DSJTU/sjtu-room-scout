@@ -16,14 +16,67 @@ export interface CampusDraft {
   minSeats: number | null;
 }
 
-export const DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480] as const;
+export const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480] as const;
 export const MAX_MARGIN = 240;
 export const MAX_BUILDINGS = 12;
+export const MIN_DURATION = 15;
+export const MAX_DURATION = 480;
+export const DAY_START = 8 * 60;
+export const DAY_END = 22 * 60;
+export const RESULT_LIMIT = 200;
 
-/** Start now, rounded up to the next five minutes and kept inside today. */
-export function defaultStart(now: Date, minutes: number, timeZone?: string): string {
+export interface DefaultWindow {
+  start: string;
+  minutes: number;
+  ended: boolean;
+}
+
+/**
+ * Start now, rounded up to the next five minutes, and shorten the window so it
+ * never runs past the published 22:00 section end. The preferred duration is a
+ * saved default, not a promise that the whole day is still available.
+ */
+export function defaultWindow(
+  now: Date,
+  preferredMinutes: number,
+  timeZone?: string,
+): DefaultWindow {
   const rounded = Math.ceil(clockMinutes(now, timeZone) / 5) * 5;
-  return formatClock(Math.max(0, Math.min(24 * 60 - minutes, rounded)));
+  const start = Math.max(DAY_START, rounded);
+  const remaining = DAY_END - start;
+  if (remaining < MIN_DURATION) {
+    return { start: formatClock(DAY_END), minutes: MIN_DURATION, ended: true };
+  }
+  const preferred = Math.max(
+    MIN_DURATION,
+    Math.min(MAX_DURATION, Math.round(preferredMinutes)),
+  );
+  const allowed = DURATIONS.filter((minutes) => minutes <= remaining);
+  const minutes =
+    allowed.filter((candidate) => candidate <= preferred).at(-1) ?? allowed[0] ?? MIN_DURATION;
+  return { start: formatClock(start), minutes, ended: false };
+}
+
+/** Start now, rounded up, kept inside today's published section window. */
+export function defaultStart(now: Date, minutes: number, timeZone?: string): string {
+  return defaultWindow(now, minutes, timeZone).start;
+}
+
+export function isDayEnded(now: Date, timeZone?: string): boolean {
+  return DAY_END - clockMinutes(now, timeZone) < MIN_DURATION;
+}
+
+export function availableDurations(start: string): number[] {
+  const minutes = minutesOfClock(start);
+  if (minutes === null) return [...DURATIONS];
+  return DURATIONS.filter((candidate) => minutes + candidate <= DAY_END);
+}
+
+/** Keep a selected duration valid after the start time changes. */
+export function fitDuration(start: string, minutes: number): number {
+  const options = availableDurations(start);
+  if (options.includes(minutes)) return minutes;
+  return options.at(-1) ?? MIN_DURATION;
 }
 
 export function draftFromPreferences(
@@ -31,11 +84,12 @@ export function draftFromPreferences(
   now: Date,
   timeZone?: string,
 ): CampusDraft {
+  const window = defaultWindow(now, preferences.durationMinutes, timeZone);
   return {
     campuses: [...preferences.campuses],
     buildings: [...preferences.buildings],
-    start: defaultStart(now, preferences.durationMinutes, timeZone),
-    minutes: preferences.durationMinutes,
+    start: window.start,
+    minutes: window.minutes,
     requireClassAfter: preferences.requireClassAfter,
     minFreeAfter: preferences.minFreeAfterMinutes,
     maxOccupancy: preferences.maxOccupancy,
@@ -68,7 +122,7 @@ export function availabilityRequest(draft: CampusDraft): AvailabilityRequest {
     maxOccupancy: draft.maxOccupancy,
     roomKind: draft.roomKind,
     minSeats: draft.minSeats,
-    limit: 40,
+    limit: RESULT_LIMIT,
   };
 }
 
@@ -118,10 +172,12 @@ export function selectAllCampuses(draft: CampusDraft, areas: CampusArea[]): Camp
 export function draftProblem(draft: CampusDraft): string | null {
   const start = minutesOfClock(draft.start);
   if (start === null) return "开始时间需要 HH:mm。";
-  if (!Number.isInteger(draft.minutes) || draft.minutes < 15 || draft.minutes > 480) {
+  if (!Number.isInteger(draft.minutes) || draft.minutes < MIN_DURATION || draft.minutes > 480) {
     return "时长需要在 15 和 480 分钟之间。";
   }
-  if (start + draft.minutes > 24 * 60) return "时间窗不能跨越午夜。";
+  if (start < DAY_START || start + draft.minutes > DAY_END) {
+    return "查询窗口需要在 08:00 和 22:00 之间。";
+  }
   if (
     !Number.isInteger(draft.minFreeAfter) ||
     draft.minFreeAfter < 0 ||
@@ -152,7 +208,7 @@ export function draftProblem(draft: CampusDraft): string | null {
 export function endClock(draft: CampusDraft): string {
   const start = minutesOfClock(draft.start);
   if (start === null) return "";
-  return formatClock(Math.min(24 * 60, start + draft.minutes));
+  return formatClock(Math.min(DAY_END, start + draft.minutes));
 }
 
 export function sameQuery(left: CampusDraft, right: CampusDraft): boolean {

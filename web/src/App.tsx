@@ -10,13 +10,15 @@ import {
   availabilityRequest,
   draftFromPreferences,
   draftProblem,
+  isDayEnded,
   preferencesFromDraft,
   sameQuery,
   type CampusDraft,
 } from "./lib/draft";
 import { campusDateLabel } from "./lib/section-clock";
+import { useNow } from "./lib/use-now";
 import { cn } from "./lib/cn";
-import { loadPreferences, savePreferences, type Preferences } from "./preferences";
+import { DEFAULT_PREFERENCES, loadPreferences, savePreferences, type Preferences } from "./preferences";
 
 const BOARD_KEY = ["board"] as const;
 // The campus clock is fixed to China Standard Time. The server confirms it,
@@ -27,12 +29,12 @@ export function App() {
   const queryClient = useQueryClient();
   const [view, setView] = useState<"find" | "board">("find");
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences());
+  const now = useNow(60_000);
   const [draft, setDraft] = useState<CampusDraft>(() =>
-    draftFromPreferences(preferences, new Date(), CAMPUS_TIMEZONE),
+    draftFromPreferences(preferences, now, CAMPUS_TIMEZONE),
   );
   const [applied, setApplied] = useState<CampusDraft>(draft);
   const [boardBuilding, setBoardBuilding] = useState<number | null>(null);
-  const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const clock = useQuery({
@@ -55,12 +57,13 @@ export function App() {
     [directory.data],
   );
 
+  const dayEnded = isDayEnded(now, timezone);
   const appliedQuery = useMemo(() => availabilityRequest(applied), [applied]);
   const availability = useQuery({
     queryKey: ["availability", appliedQuery],
     queryFn: ({ signal }) => fetchAvailability(appliedQuery, signal),
-    enabled: view === "find",
-    refetchInterval: view === "find" ? 90_000 : false,
+    enabled: view === "find" && !dayEnded,
+    refetchInterval: view === "find" && !dayEnded ? 90_000 : false,
     retry: false,
   });
   const board = useQuery({
@@ -88,33 +91,31 @@ export function App() {
   const dirty = !sameQuery(draft, applied);
   const directoryError =
     directory.data?.error ?? (directory.isError ? directory.error.message : null);
-  const saveDraft = () => {
+  const persist = (next: CampusDraft) => {
     try {
-      const next = preferencesFromDraft(draft);
-      savePreferences(next);
-      setPreferences(next);
+      const value = preferencesFromDraft(next);
+      savePreferences(value);
+      setPreferences(value);
       setSaveError(null);
-      setSaved(true);
     } catch (error) {
-      setSaved(false);
       setSaveError(error instanceof Error ? error.message : "保存失败。");
     }
   };
   const resetDraft = () => {
-    const next = draftFromPreferences(preferences, new Date(), timezone);
+    const next = draftFromPreferences(DEFAULT_PREFERENCES, now, timezone);
     setDraft(next);
     setApplied(next);
-    setSaved(false);
-    setSaveError(null);
+    persist(next);
   };
   const submit = () => {
-    if (problem) return;
+    if (problem || dayEnded) return;
+    const next = { ...draft };
+    persist(next);
     if (sameQuery(draft, applied)) {
       void availability.refetch();
       return;
     }
-    setApplied({ ...draft });
-    setSaved(false);
+    setApplied(next);
   };
   const boardError = board.isError
     ? board.error.message
@@ -193,40 +194,45 @@ export function App() {
 
         {view === "find" ? (
           <section aria-label="教室搜索" className="flex flex-col gap-4">
-            <CampusFilters
-              draft={draft}
-              directory={directory.data}
-              directoryError={directoryError}
-              onChange={(next) => {
-                setDraft(next);
-                setSaved(false);
-                setSaveError(null);
-              }}
-              onSubmit={submit}
-              onSave={saveDraft}
-              onReset={resetDraft}
-              saved={saved}
-              problem={problem}
-            />
-            {saveError && (
-              <p role="alert" className="m-0 text-xs text-danger">
-                保存默认值失败：{saveError}
-              </p>
-            )}
-            {availability.isPending ? (
-              <PageStatus state="loading" message="正在读取教室占用…" />
-            ) : availability.isError ? (
-              <PageStatus state="error" message={`读取教室失败：${availability.error.message}`} />
-            ) : availability.data ? (
+            {dayEnded ? (
+              <PageStatus
+                state="warning"
+                message="今天的查询已结束。"
+                detail="校方节次数据到 22:00 为止，明天 08:00 后再来。"
+                action={{ label: "查看完整课表", onClick: () => setView("board") }}
+              />
+            ) : (
               <>
-                <CampusResults data={availability.data} timezone={timezone} />
-                {dirty && (
-                  <p className="m-0 text-xs text-ink-soft">
-                    筛选条件已改动，点「查找」刷新结果。
+                <CampusFilters
+                  draft={draft}
+                  directory={directory.data}
+                  directoryError={directoryError}
+                  onChange={(next) => {
+                    setDraft(next);
+                    setSaveError(null);
+                  }}
+                  onSubmit={submit}
+                  onReset={resetDraft}
+                  problem={problem}
+                  dirty={dirty}
+                />
+                {saveError && (
+                  <p role="alert" className="m-0 text-xs text-danger">
+                    本机偏好保存失败：{saveError}
                   </p>
                 )}
+                {availability.isPending ? (
+                  <PageStatus state="loading" message="正在读取教室占用…" />
+                ) : availability.isError ? (
+                  <PageStatus
+                    state="error"
+                    message={`读取教室失败：${availability.error.message}`}
+                  />
+                ) : availability.data ? (
+                  <CampusResults data={availability.data} timezone={timezone} />
+                ) : null}
               </>
-            ) : null}
+            )}
           </section>
         ) : (
           <section aria-label="教学楼课表">

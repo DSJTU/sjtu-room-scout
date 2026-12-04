@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { cn } from "../lib/cn";
 import {
   clockMinutes,
@@ -6,17 +5,9 @@ import {
   sectionMoment,
   type SectionSlot,
 } from "../lib/section-clock";
+import { useNow } from "../lib/use-now";
 
-function useNow(intervalMs: number): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
-/** The live class section in the masthead. The server owns the timetable. */
+/** The live class section in the page context line. The server owns the timetable. */
 export function SectionClock({
   sections,
   timezone,

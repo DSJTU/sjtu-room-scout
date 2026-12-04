@@ -63,10 +63,17 @@ now supports warning/info states and an optional retry action. Verified with
 
 ### Phase 2: Search panel and safe defaults
 
-- [ ] Add 08:00-22:00 bounds, `defaultWindow`, and late-day ended state.
-- [ ] Replace the native time input with a 24-hour field.
-- [ ] Collapse buildings and advanced filters; remove the save button.
-- [ ] Autosave the applied query and update draft/search tests.
+- [x] Add 08:00-22:00 bounds, `defaultWindow`, and late-day ended state.
+- [x] Replace the native time input with a 24-hour field.
+- [x] Collapse buildings and advanced filters; remove the save button.
+- [x] Autosave the applied query and update draft/search tests.
+
+Notes: the default window is shortened to an available duration (for example,
+20:50 + 120 minutes becomes 60 minutes ending at 21:50). After 21:45 there are
+fewer than 15 minutes left and the find view shows the ended state instead of
+querying. `TimeField` is a controlled HH:mm text field; the native time input is
+gone. Verified with `pnpm --dir web typecheck`, `pnpm --dir web test` (26
+tests), and `pnpm --dir web build` on 2026-12-04.
 
 ### Phase 3: Results
 

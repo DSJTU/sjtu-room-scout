@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fetchAvailability, fetchBoard, fetchClock, fetchDirectory } from "./api";
 import { PREFERENCES_KEY } from "./preferences";
@@ -197,7 +197,12 @@ function mockHappyPath() {
   vi.mocked(fetchBoard).mockResolvedValue(board);
 }
 
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-12-04T16:00:00+08:00"));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
@@ -220,9 +225,9 @@ it("searches with the browser defaults and lists qualifying rooms", async () => 
     maxOccupancy: null,
     roomKind: "any",
     minSeats: null,
-    limit: 40,
+    limit: 200,
   });
-  expect(query.start).toMatch(/^\d{2}:\d{2}$/);
+  expect(query.start).toBe("16:00");
 });
 
 it("sends the room kind chosen in the filter form", async () => {
@@ -268,13 +273,14 @@ it("keeps a source failure distinct from an empty result", async () => {
   expect(screen.queryByText(/这个时间窗没有符合条件的教室/)).not.toBeInTheDocument();
 });
 
-it("saves the current draft as the browser default", async () => {
+it("saves the last applied search as the browser default", async () => {
   mockHappyPath();
   renderPage();
 
   await screen.findByText("上院100");
-  fireEvent.click(screen.getByRole("button", { name: "保存为默认" }));
-  expect(await screen.findByText("已保存为默认。")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("时长"), { target: { value: "90" } });
+  fireEvent.click(screen.getByRole("button", { name: /^查找/ }));
+  await waitFor(() => expect(vi.mocked(fetchAvailability)).toHaveBeenCalledTimes(2));
   const stored = JSON.parse(globalThis.localStorage.getItem(PREFERENCES_KEY) ?? "null") as {
     campuses: number[];
     durationMinutes: number;
@@ -283,12 +289,12 @@ it("saves the current draft as the browser default", async () => {
   expect(stored).toMatchObject({
     campuses: [],
     buildings: [],
-    durationMinutes: 120,
+    durationMinutes: 90,
     roomKind: "any",
   });
 });
 
-it("resets the draft to the saved defaults", async () => {
+it("restores the default filters", async () => {
   mockHappyPath();
   renderPage();
 
@@ -296,8 +302,29 @@ it("resets the draft to the saved defaults", async () => {
   const duration = screen.getByLabelText("时长");
   fireEvent.change(duration, { target: { value: "90" } });
   expect(duration).toHaveValue("90");
-  fireEvent.click(screen.getByRole("button", { name: "重置" }));
+  fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
   expect(screen.getByLabelText("时长")).toHaveValue("120");
+});
+
+it("shortens the default search window late in the day", async () => {
+  vi.setSystemTime(new Date("2026-12-04T20:50:00+08:00"));
+  mockHappyPath();
+  renderPage();
+
+  await screen.findByText("上院100");
+  const query = vi.mocked(fetchAvailability).mock.calls[0]![0];
+  expect(query.start).toBe("20:50");
+  expect(query.minutes).toBe(60);
+  expect(screen.getByRole("button", { name: "查找 20:50–21:50" })).toBeInTheDocument();
+});
+
+it("stops searching after the published day ends", async () => {
+  vi.setSystemTime(new Date("2026-12-04T22:00:00+08:00"));
+  mockHappyPath();
+  renderPage();
+
+  expect(await screen.findByText("今天的查询已结束。")).toBeInTheDocument();
+  expect(fetchAvailability).not.toHaveBeenCalled();
 });
 
 it("shows the full matrix and course detail for one building", async () => {
