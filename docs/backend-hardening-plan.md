@@ -1,0 +1,100 @@
+# 后端加固计划
+
+> 本文件记录 2026-12-04 后端审查后的修复计划、决策与验证结果。目标是在不重写
+> 现有领域模型的前提下，把 API 契约、故障期行为和服务层职责收敛到可长期维护的形态。
+
+## 目标
+
+1. 用类型化契约固定所有 JSON 响应，并由 Python 生成浏览器类型，消除手工重复。
+2. 上游故障时快速失败、可观测、可取消，避免每个请求都重新等待超时。
+3. 拆分过重的 `service.py`，让参数校验、编排和 wire payload 各自独立。
+4. 座位查询只读取候选教室，避免 `minSeats` 冷缓存时请求整栋楼。
+5. 修复审查中列出的边界问题，并把部署边界写入 README。
+
+## 非目标与明确决策
+
+- **不改领域规则**：节次、整窗全空、闭楼优先、自习室豁免等行为保持不变。
+- **来源故障继续返回 HTTP 200**：响应始终是完整的 availability/board envelope；
+  新增机器可读 `code`（如 `source_unavailable`）区分故障与空结果。部分失败继续
+  用 `warnings` + 单楼 `error` 表达。改为 502/503 会破坏现有前端对结构化错误
+  载荷的读取，本次不做。
+- **单进程部署**：内存缓存、single-flight 锁和失败缓存都是进程内的。README 明确
+  要求单 worker；限流属于反向代理职责，不在应用内实现。
+- **契约由 TypedDict 定义，不引入 Pydantic/FastAPI**：保持最小依赖；生成器输出
+  `web/src/contract.ts`，由 `./check` 检查是否过期。
+- 现有 `./check` 是唯一总检查入口，所有阶段必须保持其通过。
+
+## 阶段
+
+### Phase 0 — Baseline
+
+- [ ] 提交当前已验证的独立项目，建立可分阶段比较的基线。
+- [ ] 本计划文档随基线提交。
+
+### Phase 1 — Typed contract and generated browser types
+
+- [ ] 新增 `room_scout/contract.py`（TypedDict + Literal + error code）。
+- [ ] 新增 `room_scout/payloads.py`，把 wire payload 从领域层移出。
+- [ ] `rooms.py` 只保留领域对象与匹配规则。
+- [ ] 生成 `web/src/contract.ts`；`web/src/types.ts` 只保留请求类型并 re-export。
+- [ ] 新增精确 key-set 契约测试与生成器一致性测试。
+- [ ] 更新 README 布局与 `./check`。
+
+验收：`./check` 通过；任何响应字段增删都会让契约测试或生成器检查失败。
+
+### Phase 2 — Query/scout split and structured errors
+
+- [ ] 新增 `query.py`（参数校验、`RequestError`/`NotFoundError`）。
+- [ ] 新增 `scout.py`（编排）；删除 `service.py` 并更新所有 import。
+- [ ] 错误响应和来源故障载荷增加 `code`；`ErrorPayload` 固定为 `{error, code}`。
+- [ ] API 响应统一 `Cache-Control: no-store`；新增 500 JSON 错误处理与日志。
+- [ ] 更新 CLI、测试和生成契约。
+
+验收：`./check` 通过；400/404/500 与来源故障均有稳定 code。
+
+### Phase 3 — Failure resilience
+
+- [ ] `CampusClient` 增加失败负缓存（目录/周/单楼快照）。
+- [ ] 座位读取增加失败负缓存，避免故障期反复打满详情接口。
+- [ ] 单楼读取、availability、board 增加整体超时预算。
+- [ ] 应用级日志：上游失败、部分楼栋失败、容量部分失败。
+- [ ] API 在客户端断开时取消底层任务（availability/board）。
+- [ ] 新增负缓存、超时和部分失败的测试。
+
+验收：上游全挂时连续请求在负缓存窗口内快速失败；`./check` 通过。
+
+### Phase 4 — Capacity only for candidates
+
+- [ ] 容量合并支持 partial 写入，不裁掉其他房间的已知座位。
+- [ ] `minSeats` 先做非座位匹配，只为候选教室拉取详情。
+- [ ] 测试断言详情请求数与候选数一致。
+- [ ] 更新 README 的容量行为说明。
+
+验收：`minSeats` 不因整栋楼详情而变慢；已有缓存不丢失；`./check` 通过。
+
+### Phase 5 — Edge cases, docs, final verification
+
+- [ ] 集中整数/文本解析 helper，移除三份 `_int`。
+- [ ] `default_state_path` 尊重 `XDG_CACHE_HOME`。
+- [ ] `RoomDay.state` 越界给出明确错误；`AvailabilityQuery` 去掉冗余字段。
+- [ ] README 记录单 worker、代理限流、来源故障 200+code、契约生成。
+- [ ] 全量 `./check`，并抽样验证真实上游与故障态。
+
+验收：所有阶段集成通过；文档与行为一致；无未提交改动。
+
+## 验证记录
+
+| 阶段 | 命令 | 结果 |
+| --- | --- | --- |
+| Baseline | `./check` | 通过 |
+| 1 | 待填 | 待填 |
+| 2 | 待填 | 待填 |
+| 3 | 待填 | 待填 |
+| 4 | 待填 | 待填 |
+| 5 | 待填 | 待填 |
+
+## 提交记录
+
+| 阶段 | commit | message |
+| --- | --- | --- |
+| Baseline | 待填 | 待填 |

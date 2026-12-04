@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+
+from room_scout.campus import Building, CampusClient, CampusUnavailable
+from room_scout.store import MemoryState
+from upstream import respond, upstream_client
+
+NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
+SHANGHAI = Building(id=126, name="上院", campus_id=3, campus_name="闵行校区")
+
+
+def stamp() -> str:
+    return NOW.isoformat(timespec="seconds")
+
+
+async def test_directory_week_and_snapshot_are_cached():
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return respond(request)
+
+    client = upstream_client(handler)
+    campuses = await client.directory()
+    assert [(area.id, area.name) for area in campuses] == [
+        (3, "闵行校区"),
+        (662, "徐汇校区"),
+    ]
+    assert [building.id for building in campuses[0].buildings] == [126, 128]
+    await client.directory()
+    assert paths.count("/build/findAreaBuild") == 1
+    assert await client.week() == 12
+    assert await client.week() == 12
+    assert paths.count("/course/findCurSemesterExt") == 1
+
+    day = await client.building_day(
+        SHANGHAI, today="2026-12-04", weekday=5, week=12, fetched_at=stamp()
+    )
+    assert [room.name for room in day.rooms] == ["上院100", "上院101", "上院102", "上院103"]
+    assert day.course_data is True
+    assert day.occupancy_data is True
+    assert day.source_date == "2026-12-04"
+    assert day.rooms[2].closed == frozenset({11, 12, 13, 14})
+    assert day.rooms[3].study is True
+    await client.building_day(SHANGHAI, today="2026-12-04", weekday=5, week=12, fetched_at=stamp())
+    assert paths.count("/build/findBuildRoomType") == 1
+    assert paths.count("/roomCloseState/findRoomAttrValueByCode") == 1
+
+
+async def test_capacity_opens_the_session_once_and_is_reused():
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return respond(request)
+
+    client = upstream_client(handler)
+    day = await client.building_day(
+        SHANGHAI,
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        include_capacity=True,
+    )
+    assert {room.name: room.seats for room in day.rooms} == {
+        "上院100": 301,
+        "上院101": 62,
+        "上院102": 40,
+        "上院103": 31,
+    }
+    assert paths.count("/") == 1
+    assert paths.count("/roomAttr/findRoomDetail") == 4
+    await client.building_day(
+        SHANGHAI,
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        include_capacity=True,
+    )
+    assert paths.count("/roomAttr/findRoomDetail") == 4
+    await client.building_day(
+        SHANGHAI,
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        include_capacity=True,
+        refresh_capacity=True,
+    )
+    assert paths.count("/roomAttr/findRoomDetail") == 8
+
+
+async def test_capacity_survives_a_new_client_through_the_state_store():
+    store = MemoryState()
+    calls = {"detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/roomAttr/findRoomDetail":
+            calls["detail"] += 1
+        return respond(request)
+
+    first = CampusClient(
+        client=httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://ids.sjtu.edu.cn"
+        ),
+        store=store,
+        now=lambda: datetime(2026, 12, 4, 9, 0, tzinfo=UTC),
+    )
+    await first.building_day(
+        SHANGHAI,
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        include_capacity=True,
+    )
+    assert calls["detail"] == 4
+    second = CampusClient(
+        client=httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://ids.sjtu.edu.cn"
+        ),
+        store=store,
+        now=lambda: datetime(2026, 12, 4, 9, 5, tzinfo=UTC),
+    )
+    day = await second.building_day(
+        SHANGHAI,
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        include_capacity=True,
+    )
+    assert calls["detail"] == 4
+    assert day.rooms[0].seats == 301
+    assert day.capacity_fetched_at is not None
+
+
+async def test_a_rejected_detail_session_is_rebuilt_once():
+    sessions = {"get": 0, "detail": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and request.method == "GET":
+            sessions["get"] += 1
+            return respond(request)
+        if request.url.path == "/roomAttr/findRoomDetail":
+            sessions["detail"] += 1
+            if sessions["detail"] == 1:
+                return httpx.Response(302, headers={"location": "/MIndex"})
+            return respond(request)
+        return respond(request)
+
+    client = upstream_client(handler)
+    day = await client.building_day(
+        SHANGHAI,
+        today="2026-12-04",
+        weekday=5,
+        week=12,
+        fetched_at=stamp(),
+        include_capacity=True,
+    )
+    assert sessions == {"get": 2, "detail": 5}
+    assert day.rooms[0].seats == 301
+
+
+async def test_a_broken_source_is_unavailable_not_empty():
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"code": 500, "msg": "失败", "data": None})
+
+    client = upstream_client(handler)
+    with pytest.raises(CampusUnavailable, match="错误响应"):
+        await client.directory()
+
+    def broken_day(request: httpx.Request) -> httpx.Response:
+        if request.url.path in {
+            "/build/findBuildRoomType",
+            "/roomCloseState/findRoomAttrValueByCode",
+        }:
+            return httpx.Response(500, json={"code": 500})
+        return respond(request)
+
+    client = upstream_client(broken_day)
+    with pytest.raises(CampusUnavailable):
+        await client.building_day(
+            SHANGHAI, today="2026-12-04", weekday=5, week=12, fetched_at=stamp()
+        )
