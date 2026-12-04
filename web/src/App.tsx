@@ -30,7 +30,7 @@ export function App() {
   const queryClient = useQueryClient();
   const [view, setView] = useState<"find" | "board">("find");
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences());
-  const now = useNow(60_000);
+  const now = useNow(15_000);
   const [draft, setDraft] = useState<CampusDraft>(() =>
     draftFromPreferences(preferences, now, CAMPUS_TIMEZONE),
   );
@@ -286,6 +286,7 @@ export function App() {
             ) : (
               <CampusBoardView
                 data={board.data}
+                now={now}
                 buildings={buildings}
                 buildingId={boardBuilding}
                 onChange={(id) => {

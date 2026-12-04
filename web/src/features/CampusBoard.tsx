@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import { PageStatus } from "../components/PageStatus";
+import { cn } from "../lib/cn";
 import { friendlySourceError, type FriendlyError } from "../lib/errors";
-import { clockOfTimestamp } from "../lib/section-clock";
+import { clockMinutes, clockOfTimestamp, currentSection } from "../lib/section-clock";
 import type { CampusBoard, CampusBuildingRef, CampusCourseItem, RoomState } from "../types";
 
 const STATE_LABELS: Record<RoomState, string> = { class: "课", closed: "关", free: "空" };
@@ -17,6 +19,7 @@ function courseAt(courses: CampusCourseItem[], section: number): CampusCourseIte
 
 export function CampusBoardView({
   data,
+  now,
   buildings,
   buildingId,
   onChange,
@@ -27,6 +30,7 @@ export function CampusBoardView({
   timezone,
 }: {
   data?: CampusBoard;
+  now: Date;
   buildings: CampusBuildingRef[];
   buildingId: number | null;
   onChange: (id: number) => void;
@@ -43,6 +47,23 @@ export function CampusBoardView({
     else groups.set(building.campusName, [building]);
   }
   const courseCount = data?.rooms.reduce((total, room) => total + room.courses.length, 0) ?? 0;
+  const activeSection = data?.sections.length
+    ? currentSection(data.sections, clockMinutes(now, timezone))
+    : null;
+  const tableRef = useRef<HTMLDivElement>(null);
+  const scrollToCurrent = () => {
+    const header = tableRef.current?.querySelector<HTMLElement>(
+      '[data-current-section="true"]',
+    );
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    header?.scrollIntoView?.({
+      behavior: reduced ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -127,6 +148,17 @@ export function CampusBoardView({
                 {item.label}
               </span>
             ))}
+            {activeSection && (
+              <button
+                type="button"
+                className="btn btn-ghost ms-auto inline-flex items-center gap-1.5"
+                aria-label={`定位到当前节次：第 ${activeSection.index} 节 ${activeSection.start}–${activeSection.end}`}
+                onClick={scrollToCurrent}
+              >
+                <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                现在 · 第 {activeSection.index} 节
+              </button>
+            )}
           </div>
 
           {data.rooms.length === 0 ? (
@@ -134,7 +166,10 @@ export function CampusBoardView({
           ) : (
             <>
               <p className="m-0 text-xs text-ink-soft md:hidden">左右滑动查看 14 个节次</p>
-              <div className="max-h-[72vh] overflow-auto rounded-xl border border-line bg-surface">
+              <div
+                ref={tableRef}
+                className="matrix-scroll max-h-[72vh] overflow-auto rounded-xl border border-line bg-surface"
+              >
                 <table className="matrix">
                   <caption className="sr-only">
                     {data.name} 每间教室当天 14 个节次的占用情况
@@ -148,17 +183,23 @@ export function CampusBoardView({
                       <th scope="col" className="num">
                         座位
                       </th>
-                      {data.sections.map((section) => (
-                        <th
-                          key={section.index}
-                          scope="col"
-                          className="num"
-                          title={`${section.start}–${section.end}`}
-                        >
-                          <span className="matrix-index">{section.index}</span>
-                          <span className="matrix-clock">{section.start}</span>
-                        </th>
-                      ))}
+                      {data.sections.map((section) => {
+                        const isCurrent = activeSection?.index === section.index;
+                        return (
+                          <th
+                            key={section.index}
+                            scope="col"
+                            className={cn("num", isCurrent && "is-now")}
+                            aria-current={isCurrent ? "time" : undefined}
+                            aria-label={`第 ${section.index} 节 ${section.start}–${section.end}${isCurrent ? "，当前节次" : ""}`}
+                            data-current-section={isCurrent ? "true" : undefined}
+                            title={`${section.start}–${section.end}`}
+                          >
+                            <span className="matrix-index">{section.index}</span>
+                            <span className="matrix-clock">{section.start}</span>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
@@ -172,8 +213,9 @@ export function CampusBoardView({
                         <td className="num tabular-nums">{room.seats ?? "—"}</td>
                         {room.states.map((state, index) => {
                           const course = courseAt(room.courses, index + 1);
+                          const isCurrent = activeSection?.index === index + 1;
                           return (
-                            <td key={index} className="num">
+                            <td key={index} className={cn("num", isCurrent && "is-now")}>
                               <span
                                 className={`cell is-${state}`}
                                 title={[

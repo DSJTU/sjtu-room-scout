@@ -3,6 +3,7 @@ import {
   campusDateLabel,
   clockMinutes,
   clockOfTimestamp,
+  currentSection,
   formatClock,
   minutesOfClock,
   sectionLabel,
@@ -53,6 +54,12 @@ describe("section clock", () => {
     expect(at("21:15")).toMatchObject({ kind: "class", current: { index: 14 } });
     expect(at("22:00")).toEqual({ kind: "after" });
     expect(sectionMoment([], 600)).toBeNull();
+  });
+
+  it("returns a section only while a class is in progress", () => {
+    expect(currentSection(sections, minutesOfClock("21:20")!)?.index).toBe(14);
+    expect(currentSection(sections, minutesOfClock("20:30")!)).toBeNull();
+    expect(currentSection(sections, minutesOfClock("22:00")!)).toBeNull();
   });
 
   it("labels the current moment for the masthead", () => {

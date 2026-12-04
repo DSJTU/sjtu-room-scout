@@ -52,10 +52,17 @@ contract stay unchanged.
 
 ### Phase 1: Current section in the board
 
-- [ ] Add a `currentSection` helper and tests.
-- [ ] Tick `App` every 15s and pass `now` into the board.
-- [ ] Highlight the current header/column with `aria-current` and a jump button.
-- [ ] Update App tests for the current section and break states.
+- [x] Add a `currentSection` helper and tests.
+- [x] Tick `App` every 15s and pass `now` into the board.
+- [x] Highlight the current header/column with `aria-current` and a jump button.
+- [x] Update App tests for the current section and break states.
+
+Notes: the board derives the current section from its own `data.sections` and
+the `now` prop, so it does not depend on the clock request. The current header
+gets `aria-current="time"`, `data-current-section`, and an accent tint; the
+"现在 · 第 N 节" button is present but scrolling is verified in phase 2.
+Verified with `pnpm --dir web typecheck`, `pnpm --dir web test` (41 tests), and
+`pnpm --dir web build`.
 
 ### Phase 2: Board keyboard and scroll polish
 

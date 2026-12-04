@@ -358,6 +358,23 @@ it("opens a building board from a result group", async () => {
   );
 });
 
+it("does not mark a section current during a break", async () => {
+  vi.setSystemTime(new Date("2026-12-04T20:30:00+08:00"));
+  mockHappyPath();
+  renderPage();
+
+  fireEvent.click(screen.getByRole("button", { name: "完整课表" }));
+  expect(
+    await screen.findByRole("table", { name: /每间教室当天 14 个节次/ }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("columnheader", { name: /当前节次/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /定位到当前节次/ }),
+  ).not.toBeInTheDocument();
+});
+
 it("shows the full matrix and course detail for one building", async () => {
   mockHappyPath();
   renderPage();
@@ -373,6 +390,15 @@ it("shows the full matrix and course detail for one building", async () => {
   expect(screen.getByText(/人数 1\/1 间/)).toBeInTheDocument();
   expect(screen.getByText(/座位 1\/1 间/)).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "座位" })).toBeInTheDocument();
+  const current = screen.getByRole("columnheader", {
+    name: /第 9 节 16:00–16:45，当前节次/,
+  });
+  expect(current).toHaveAttribute("aria-current", "time");
+  expect(current).toHaveAttribute("data-current-section", "true");
+  expect(current).toHaveClass("is-now");
+  expect(
+    screen.getByRole("button", { name: /定位到当前节次：第 9 节/ }),
+  ).toBeInTheDocument();
   expect(screen.getByText("课程明细（1 条）")).toBeInTheDocument();
   fireEvent.click(screen.getByText("课程明细（1 条）"));
   expect(screen.getByText("高等数学")).toBeInTheDocument();

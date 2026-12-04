@@ -93,6 +93,15 @@ export function sectionMoment(sections: SectionSlot[], minutes: number): Section
   return last ? { kind: "after" } : null;
 }
 
+/** The class section containing the minute, ignoring breaks and the closed day. */
+export function currentSection(
+  sections: SectionSlot[],
+  minutes: number,
+): SectionSlot | null {
+  const moment = sectionMoment(sections, minutes);
+  return moment?.kind === "class" ? moment.current : null;
+}
+
 export function sectionLabel(moment: SectionMoment): string {
   switch (moment.kind) {
     case "class":
