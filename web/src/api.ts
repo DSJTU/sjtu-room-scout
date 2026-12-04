@@ -4,12 +4,26 @@ import type {
   CampusBoard,
   CampusDirectory,
   ClockData,
+  ErrorCode,
 } from "./types";
+
+const ERROR_CODES = new Set<ErrorCode>([
+  "invalid_query",
+  "not_found",
+  "source_unavailable",
+  "source_timeout",
+  "internal_error",
+]);
+
+function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === "string" && ERROR_CODES.has(value as ErrorCode);
+}
 
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code: ErrorCode | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -36,9 +50,14 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
       payload && typeof payload === "object" && "error" in payload
         ? (payload as { error?: unknown }).error
         : null;
+    const code =
+      payload && typeof payload === "object" && "code" in payload
+        ? (payload as { code?: unknown }).code
+        : null;
     throw new ApiError(
       typeof detail === "string" ? detail : `请求失败 (${response.status})`,
       response.status,
+      isErrorCode(code) ? code : null,
     );
   }
   if (!payload || typeof payload !== "object") {

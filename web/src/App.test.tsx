@@ -211,7 +211,7 @@ it("searches with the browser defaults and lists qualifying rooms", async () => 
   renderPage();
 
   expect(await screen.findByText("上院100")).toBeInTheDocument();
-  expect(screen.getByText(/1 间符合条件/)).toBeInTheDocument();
+  expect(screen.getByText("1 间可用")).toBeInTheDocument();
   expect(screen.getByText(/高等数学（张三）/)).toBeInTheDocument();
   expect(screen.getByText("自习室")).toBeInTheDocument();
   expect(screen.getByText(/中院 没有校方课表数据/)).toBeInTheDocument();

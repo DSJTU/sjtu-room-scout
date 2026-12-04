@@ -77,11 +77,18 @@ tests), and `pnpm --dir web build` on 2026-12-04.
 
 ### Phase 3: Results
 
-- [ ] Group rooms by campus and building with counts and board links.
-- [ ] Rebuild row semantics around free-until and `nextLabel`.
-- [ ] Raise the request limit to 200 and distinguish truncation, partial data,
+- [x] Group rooms by campus and building with counts and board links.
+- [x] Rebuild row semantics around free-until and `nextLabel`.
+- [x] Raise the request limit to 200 and distinguish truncation, partial data,
       source failure, and empty results.
-- [ ] Add result helpers/tests and update App tests.
+- [x] Add result helpers/tests and update App tests.
+
+Notes: the results view now asks for 200 rows, groups by campus/building, uses
+`nextLabel` plus the course name, labels unknown occupancy/seats explicitly, and
+offers empty-result actions. `ApiError` carries the server error code, and
+`friendlySourceError`/`friendlyError` keep source failures separate from empty
+results. Verified with `pnpm --dir web typecheck`, `pnpm --dir web test` (36
+tests), and `pnpm --dir web build` on 2026-12-04.
 
 ### Phase 4: Building board
 

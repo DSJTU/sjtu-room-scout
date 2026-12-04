@@ -15,6 +15,7 @@ import {
   sameQuery,
   type CampusDraft,
 } from "./lib/draft";
+import { friendlyError } from "./lib/errors";
 import { campusDateLabel } from "./lib/section-clock";
 import { useNow } from "./lib/use-now";
 import { cn } from "./lib/cn";
@@ -107,6 +108,17 @@ export function App() {
     setApplied(next);
     persist(next);
   };
+  const relax = (patch: { requireClassAfter?: boolean; minFreeAfter?: number }) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    setApplied(next);
+    persist(next);
+  };
+  const openBoard = (buildingId: number) => {
+    refreshBoard.reset();
+    setBoardBuilding(buildingId);
+    setView("board");
+  };
   const submit = () => {
     if (problem || dayEnded) return;
     const next = { ...draft };
@@ -123,6 +135,9 @@ export function App() {
       ? refreshBoard.error.message
       : null;
   const boardLoading = board.isPending || refreshBoard.isPending;
+  const availabilityError = availability.isError
+    ? friendlyError(availability.error)
+    : null;
   const dateLabel = campusDateLabel(clock.data?.date, timezone);
   const weekLabel = clock.data?.week ? `第 ${clock.data.week} 教学周` : "教学周未知";
 
@@ -223,13 +238,23 @@ export function App() {
                 )}
                 {availability.isPending ? (
                   <PageStatus state="loading" message="正在读取教室占用…" />
-                ) : availability.isError ? (
+                ) : availabilityError ? (
                   <PageStatus
                     state="error"
-                    message={`读取教室失败：${availability.error.message}`}
+                    message={availabilityError.message}
+                    detail={availabilityError.detail}
+                    action={{ label: "重试", onClick: () => void availability.refetch() }}
                   />
                 ) : availability.data ? (
-                  <CampusResults data={availability.data} timezone={timezone} />
+                  <CampusResults
+                    data={availability.data}
+                    timezone={timezone}
+                    refreshing={availability.isFetching && !availability.isPending}
+                    onRefresh={() => void availability.refetch()}
+                    onRetry={() => void availability.refetch()}
+                    onRelax={relax}
+                    onOpenBoard={openBoard}
+                  />
                 ) : null}
               </>
             )}
