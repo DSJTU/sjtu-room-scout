@@ -9,7 +9,6 @@ import pytest
 
 from room_scout.campus import Building, CampusClient, CampusUnavailable
 from room_scout.capacity import BuildingCapacity, RoomCapacity, save_capacity
-from room_scout.search import fetch_days
 from room_scout.store import MemoryState
 from upstream import respond, upstream_client
 
@@ -232,23 +231,41 @@ async def test_capacity_failures_are_negatively_cached():
     assert calls["detail"] == 2
 
 
-async def test_fetch_days_bounds_a_slow_building():
-    class SlowClient:
-        async def building_day(self, building, **kwargs):
-            await asyncio.sleep(1)
-            raise AssertionError("the timeout should cancel this read")
+async def test_building_day_timeout_is_negatively_cached():
+    calls = 0
 
-    days, failures = await fetch_days(
-        SlowClient(),
-        [SHANGHAI],
-        today="2026-12-04",
-        weekday=5,
-        week=12,
-        fetched_at=stamp(),
-        timeout_seconds=0.01,
+    async def slow_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.1)
+        return respond(request)
+
+    client = CampusClient(
+        client=httpx.AsyncClient(
+            transport=httpx.MockTransport(slow_handler), base_url="https://ids.sjtu.edu.cn"
+        )
     )
-    assert days == []
-    assert "读取超时" in failures[126]
+    with pytest.raises(CampusUnavailable, match="读取超时"):
+        await client.building_day(
+            SHANGHAI,
+            today="2026-12-04",
+            weekday=5,
+            week=12,
+            fetched_at=stamp(),
+            timeout_seconds=0.01,
+        )
+    first_calls = calls
+    with pytest.raises(CampusUnavailable, match="读取超时"):
+        await client.building_day(
+            SHANGHAI,
+            today="2026-12-04",
+            weekday=5,
+            week=12,
+            fetched_at=stamp(),
+            timeout_seconds=0.01,
+        )
+    assert calls == first_calls
+    assert calls == 2
 
 
 async def test_partial_capacity_preserves_known_rooms_and_fetches_missing():

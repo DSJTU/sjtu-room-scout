@@ -39,6 +39,7 @@ USER_AGENT = (
     "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
 )
 REQUEST_TIMEOUT_SECONDS = 8.0
+BUILDING_TIMEOUT_SECONDS = 20.0
 SNAPSHOT_TTL_SECONDS = 90.0
 DIRECTORY_TTL_SECONDS = 6 * 60 * 60.0
 WEEK_TTL_SECONDS = 30 * 60.0
@@ -411,17 +412,28 @@ class CampusClient:
         fetched_at: str,
         include_capacity: bool = False,
         refresh_capacity: bool = False,
+        timeout_seconds: float = BUILDING_TIMEOUT_SECONDS,
     ) -> BuildingDay:
         """One building's rooms, courses and closure map for today."""
 
         async def load() -> BuildingDay:
-            raw, close_rows = await asyncio.gather(
-                self._post(
-                    "/build/findBuildRoomType",
-                    {"buildId": building.id, "mobileType": "mobileFlag", "dayinweek": weekday},
-                ),
-                self._post("/roomCloseState/findRoomAttrValueByCode", {"buildId": building.id}),
-            )
+            try:
+                async with asyncio.timeout(timeout_seconds):
+                    raw, close_rows = await asyncio.gather(
+                        self._post(
+                            "/build/findBuildRoomType",
+                            {
+                                "buildId": building.id,
+                                "mobileType": "mobileFlag",
+                                "dayinweek": weekday,
+                            },
+                        ),
+                        self._post(
+                            "/roomCloseState/findRoomAttrValueByCode", {"buildId": building.id}
+                        ),
+                    )
+            except TimeoutError as exc:
+                raise CampusUnavailable(f"{building.name} 读取超时") from exc
             if not isinstance(raw, dict) or not isinstance(raw.get("floorList"), list):
                 raise CampusUnavailable(f"{building.name} 的教室数据格式已变化")
             rows = [row for row in close_rows or [] if isinstance(row, dict)]

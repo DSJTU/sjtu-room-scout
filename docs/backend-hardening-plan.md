@@ -125,10 +125,10 @@
 
 ### R2 — Timeout failures enter the negative cache
 
-- [ ] 把单楼超时移入 `CampusClient.building_day` 的 `_cached` 读取路径。
-- [ ] 超时转换为 `CampusUnavailable`，由现有 5 秒负缓存接管。
-- [ ] 测试：连续两次超时只发起一轮上游请求；返回 `读取超时`。
-- [ ] 移除 `search.fetch_days` 外层重复超时。
+- [x] 把单楼超时移入 `CampusClient.building_day` 的 `_cached` 读取路径。
+- [x] 超时转换为 `CampusUnavailable`，由现有 5 秒负缓存接管。
+- [x] 测试：连续两次超时只发起一轮上游请求；返回 `读取超时`。
+- [x] 移除 `search.fetch_days` 外层重复超时。
 
 ### R3 — Single source for contract literals and final verification
 

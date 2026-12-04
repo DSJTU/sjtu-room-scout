@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import asyncio
 
-from room_scout.campus import Building, CampusClient, CampusUnavailable
+from room_scout.campus import BUILDING_TIMEOUT_SECONDS, Building, CampusClient
 from room_scout.rooms import BuildingDay
 
 FETCH_CONCURRENCY = 6
-BUILDING_TIMEOUT_SECONDS = 20.0
 
 
 def select_buildings(
@@ -41,18 +40,15 @@ async def fetch_days(
 
     async def load(building: Building) -> BuildingDay:
         async with semaphore:
-            try:
-                async with asyncio.timeout(timeout_seconds):
-                    return await client.building_day(
-                        building,
-                        today=today,
-                        weekday=weekday,
-                        week=week,
-                        fetched_at=fetched_at,
-                        include_capacity=include_capacity,
-                    )
-            except TimeoutError as exc:
-                raise CampusUnavailable(f"{building.name} 读取超时") from exc
+            return await client.building_day(
+                building,
+                today=today,
+                weekday=weekday,
+                week=week,
+                fetched_at=fetched_at,
+                include_capacity=include_capacity,
+                timeout_seconds=timeout_seconds,
+            )
 
     results = await asyncio.gather(
         *(load(building) for building in buildings), return_exceptions=True
