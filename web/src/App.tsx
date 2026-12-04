@@ -15,7 +15,7 @@ import {
   sameQuery,
   type CampusDraft,
 } from "./lib/draft";
-import { friendlyError } from "./lib/errors";
+import { friendlyError, friendlySourceError } from "./lib/errors";
 import { campusDateLabel } from "./lib/section-clock";
 import { useNow } from "./lib/use-now";
 import { cn } from "./lib/cn";
@@ -130,11 +130,24 @@ export function App() {
     setApplied(next);
   };
   const boardError = board.isError
-    ? board.error.message
+    ? friendlyError(board.error)
     : refreshBoard.isError
-      ? refreshBoard.error.message
+      ? friendlyError(refreshBoard.error)
       : null;
   const boardLoading = board.isPending || refreshBoard.isPending;
+  const retryBoard = () => {
+    if (boardBuilding === null) return;
+    if (board.isError) {
+      void board.refetch();
+    } else {
+      refreshBoard.mutate(boardBuilding);
+    }
+  };
+  const directoryIssue = directory.isError
+    ? friendlyError(directory.error)
+    : directory.data?.error
+      ? friendlySourceError(directory.data.code)
+      : null;
   const availabilityError = availability.isError
     ? friendlyError(availability.error)
     : null;
@@ -221,7 +234,7 @@ export function App() {
                 <CampusFilters
                   draft={draft}
                   directory={directory.data}
-                  directoryError={directoryError}
+                  directoryError={directoryIssue?.message ?? directoryError}
                   onChange={(next) => {
                     setDraft(next);
                     setSaveError(null);
@@ -266,7 +279,9 @@ export function App() {
             ) : buildings.length === 0 ? (
               <PageStatus
                 state="error"
-                message={directory.data?.error ?? "暂时读不到教学楼目录。"}
+                message={directoryIssue?.message ?? "暂时读不到教学楼目录。"}
+                detail={directoryIssue?.detail}
+                action={{ label: "重试", onClick: () => void directory.refetch() }}
               />
             ) : (
               <CampusBoardView
@@ -280,6 +295,7 @@ export function App() {
                 onRefresh={() => {
                   if (boardBuilding !== null) refreshBoard.mutate(boardBuilding);
                 }}
+                onRetry={retryBoard}
                 loading={boardLoading}
                 error={boardError}
                 timezone={timezone}

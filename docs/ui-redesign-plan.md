@@ -92,10 +92,17 @@ tests), and `pnpm --dir web build` on 2026-12-04.
 
 ### Phase 4: Building board
 
-- [ ] Grouped building selector, clearer stats, and refresh copy.
-- [ ] Free-forward matrix colors, sticky table header/room column, larger cells.
-- [ ] Mobile horizontal scroll hint and compact course details.
-- [ ] Update board tests and verify at 1440/390 in light and dark mode.
+- [x] Grouped building selector, clearer stats, and refresh copy.
+- [x] Free-forward matrix colors, sticky table header/room column, larger cells.
+- [x] Mobile horizontal scroll hint and compact course details.
+- [x] Update board tests and verify at 1440/390 in light and dark mode.
+
+Notes: the matrix now uses a green free state, muted class cells, and a hatch for
+closed sections. The table lives in a bounded scroll card with a sticky header
+and room column. Stats read as `人数 46/58 间` and `座位 58/58 间`, the refresh
+button says `刷新人数/座位`, and source failures expose a retry. Verified with
+`pnpm --dir web typecheck`, `pnpm --dir web test` (37 tests), and
+`pnpm --dir web build`; reviewed at 1440 and 390 widths on 2026-12-04.
 
 ### Phase 5: Polish and documentation
 

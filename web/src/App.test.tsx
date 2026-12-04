@@ -327,6 +327,23 @@ it("stops searching after the published day ends", async () => {
   expect(fetchAvailability).not.toHaveBeenCalled();
 });
 
+it("keeps a board source failure actionable", async () => {
+  mockHappyPath();
+  vi.mocked(fetchBoard).mockResolvedValue({
+    ...board,
+    rooms: [],
+    error: "HTTPError",
+    code: "source_unavailable",
+  });
+  renderPage();
+
+  await screen.findByText("上院100");
+  fireEvent.click(screen.getByRole("button", { name: "完整课表" }));
+  expect(await screen.findByText("校方数据暂时不可用。")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await waitFor(() => expect(fetchBoard).toHaveBeenCalledTimes(2));
+});
+
 it("shows the full matrix and course detail for one building", async () => {
   mockHappyPath();
   renderPage();
@@ -339,8 +356,8 @@ it("shows the full matrix and course detail for one building", async () => {
   await waitFor(() =>
     expect(fetchBoard).toHaveBeenCalledWith(126, false, expect.any(AbortSignal)),
   );
-  expect(screen.getByText("实时人数 1/1")).toBeInTheDocument();
-  expect(screen.getByText("座位 1/1")).toBeInTheDocument();
+  expect(screen.getByText(/人数 1\/1 间/)).toBeInTheDocument();
+  expect(screen.getByText(/座位 1\/1 间/)).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "座位" })).toBeInTheDocument();
   expect(screen.getByText("课程明细（1 条）")).toBeInTheDocument();
   fireEvent.click(screen.getByText("课程明细（1 条）"));

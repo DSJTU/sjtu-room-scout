@@ -185,29 +185,43 @@
 
   .matrix {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 0.75rem;
   }
 
   .matrix th,
   .matrix td {
-    padding: 0.25rem 0.375rem;
+    padding: 0.3rem 0.45rem;
     border-bottom: 1px solid hsl(var(--line) / 0.65);
     text-align: start;
     white-space: nowrap;
   }
 
   .matrix thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: hsl(var(--surface));
     color: hsl(var(--ink-soft));
     font-weight: 500;
+  }
+
+  .matrix thead th:first-child {
+    inset-inline-start: 0;
+    z-index: 4;
   }
 
   .matrix tbody th {
     position: sticky;
     inset-inline-start: 0;
-    z-index: 1;
+    z-index: 2;
     background: hsl(var(--surface));
     font-weight: 500;
+  }
+
+  .matrix tbody tr:hover > * {
+    background: hsl(var(--canvas) / 0.7);
   }
 
   .matrix .num {
@@ -230,14 +244,15 @@
 
   .cell {
     display: inline-block;
-    width: 1.05rem;
-    height: 1.05rem;
-    border-radius: 3px;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 4px;
     vertical-align: middle;
   }
 
   .cell.is-class {
-    background: hsl(var(--ink));
+    border: 1px solid hsl(var(--ink) / 0.3);
+    background: hsl(var(--ink) / 0.16);
   }
 
   .cell.is-closed {
@@ -250,7 +265,8 @@
   }
 
   .cell.is-free {
-    border: 1px solid hsl(var(--line));
+    border: 1px solid hsl(var(--free) / 0.5);
+    background: hsl(var(--free-soft));
   }
 
   .spinner {
