@@ -62,9 +62,15 @@ pytest, mypy, Ruff, and `contract_gen --check`.
 
 ### Phase 2: Windows check entry points
 
-- [ ] Add `check.ps1` mirroring `check`.
-- [ ] Add `check.cmd` wrapper for cmd.exe.
-- [ ] Document Windows run and check commands.
+- [x] Add `check.ps1` mirroring `check`.
+- [x] Add `check.cmd` wrapper for cmd.exe.
+- [x] Document Windows run and check commands.
+
+Notes: `check.ps1` mirrors every `check` step, sets the working directory to the
+repository root, enables `PYTHONUTF8` for child tools, and exits on the first
+non-zero native command. `check.cmd` invokes Windows PowerShell with
+`-ExecutionPolicy Bypass`. The scripts are checked in with CRLF through
+`.gitattributes`; Linux was not able to execute PowerShell locally.
 
 ### Phase 3: Windows CI
 

@@ -26,6 +26,22 @@ uv run room-scout serve --port 8000
 pnpm --dir web dev               # http://127.0.0.1:5173, proxies /api
 ```
 
+### Windows
+
+Native Windows 10/11 uses the same install commands from PowerShell. The cache
+defaults to `%LOCALAPPDATA%\sjtu-room-scout\state.db`.
+
+```powershell
+uv sync
+pnpm --dir web install
+pnpm --dir web build
+uv run room-scout serve
+```
+
+Run the full check with `.\check.ps1` from PowerShell, or `check.cmd` from
+`cmd.exe`. For a network bind, `--host 0.0.0.0` may trigger a Windows Firewall
+prompt. WSL can continue to use the Bash instructions.
+
 To serve on a network, bind another address with `--host 0.0.0.0`. There is no
 authentication and no per-user server state. Run a single worker: caches and
 single-flight locks are process-local. Put TLS, access control and rate
@@ -111,8 +127,8 @@ A source failure is HTTP 200 with a non-null `error` and `code`
 `code: "internal_error"`. Every API JSON response is `Cache-Control: no-store`.
 
 The browser contract is generated from the Python wire types. After changing a
-payload, run `uv run python -m room_scout.contract_gen`; `./check` rejects a
-stale `web/src/contract.ts`.
+payload, run `uv run python -m room_scout.contract_gen`; `./check` (or
+`.\check.ps1`) rejects a stale `web/src/contract.ts`.
 
 ## Development
 
@@ -120,8 +136,9 @@ stale `web/src/contract.ts`.
 ./check
 ```
 
-Runs Ruff (lint and formatting), mypy, pytest, the contract check, and the web
-typecheck, tests and production build. Individual commands:
+On Windows use `.\check.ps1` from PowerShell or `check.cmd` from `cmd.exe`.
+All entry points run Ruff (lint and formatting), mypy, pytest, the contract
+check, and the web typecheck, tests and production build. Individual commands:
 
 ```bash
 uv run ruff check .
