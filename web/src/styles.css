@@ -143,6 +143,19 @@
     @apply flex items-start gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm text-ink-soft;
   }
 
+  summary {
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary[aria-expanded="true"] .disclosure-chevron,
+  details[open] > summary .disclosure-chevron {
+    transform: rotate(180deg);
+  }
+
   .status.is-error {
     @apply border-danger/30 bg-danger/5 text-danger;
   }

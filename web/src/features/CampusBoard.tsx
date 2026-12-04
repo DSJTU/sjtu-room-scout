@@ -203,6 +203,9 @@ export function CampusBoardView({
             <details className="rounded-xl border border-line bg-surface px-3 py-2">
               <summary className="flex min-h-10 cursor-pointer items-center text-xs text-ink-soft">
                 课程明细（{courseCount} 条）
+                <span className="disclosure-chevron ms-auto transition-transform" aria-hidden="true">
+                  ▾
+                </span>
               </summary>
               <div className="mt-2 max-h-[60vh] overflow-auto">
                 <table className="matrix">

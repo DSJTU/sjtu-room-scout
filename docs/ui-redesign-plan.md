@@ -112,7 +112,8 @@ button says `刷新人数/座位`, and source failures expose a retry. Verified 
 
 Notes: the final UI keeps one section-clock instance in the page context line,
 uses 12px as the smallest content size, and gives summaries/links a larger hit
-area. The results row now distinguishes `freeMinutes` correctly: it is the extra
+area. Flex summaries get an explicit disclosure chevron because the native
+marker is hidden by the layout. The results row now distinguishes `freeMinutes` correctly: it is the extra
 time after the requested window, not the window length. The saved duration is
 preserved when the late-day clamp shortens a search. `./check` passed with 110
 Python tests, 39 frontend tests, the contract check, and the production build.

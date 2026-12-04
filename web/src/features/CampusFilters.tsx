@@ -112,9 +112,9 @@ export function CampusFilters({
             <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
               <span className="font-medium text-ink">教学楼</span>
               <span>{buildingSummary}</span>
-              {draft.buildings.length > 0 && (
-                <span className="text-ink-soft/80">点击收起</span>
-              )}
+              <span className="disclosure-chevron ms-auto text-ink-soft transition-transform" aria-hidden="true">
+                ▾
+              </span>
             </summary>
             <div className="mt-3 flex flex-col gap-3">
               {scopeAreas.map((area) => (
@@ -224,6 +224,9 @@ export function CampusFilters({
         <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-2 text-xs font-medium text-ink-soft">
           更多筛选
           {advancedCount > 0 && <span className="badge">{advancedCount}</span>}
+          <span className="disclosure-chevron ms-auto text-ink-soft transition-transform" aria-hidden="true">
+            ▾
+          </span>
         </summary>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           <label className="min-w-0">
