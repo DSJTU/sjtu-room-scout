@@ -49,10 +49,18 @@ const draft = draftFromPreferences(
 
 describe("campus draft", () => {
   it("starts now, rounded up, and never runs past the published day", () => {
-    expect(defaultStart(new Date("2026-12-04T13:07:00+08:00"), 120)).toBe("13:10");
-    expect(defaultStart(new Date("2026-12-04T13:10:00+08:00"), 120)).toBe("13:10");
-    expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 120)).toBe("22:00");
-    expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 480)).toBe("22:00");
+    expect(defaultStart(new Date("2026-12-04T13:07:00+08:00"), 120, "Asia/Shanghai")).toBe(
+      "13:10",
+    );
+    expect(defaultStart(new Date("2026-12-04T13:10:00+08:00"), 120, "Asia/Shanghai")).toBe(
+      "13:10",
+    );
+    expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 120, "Asia/Shanghai")).toBe(
+      "22:00",
+    );
+    expect(defaultStart(new Date("2026-12-04T23:30:00+08:00"), 480, "Asia/Shanghai")).toBe(
+      "22:00",
+    );
     expect(defaultStart(new Date("2026-12-04T05:30:00Z"), 120, "Asia/Shanghai")).toBe("13:30");
   });
 
